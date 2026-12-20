@@ -1,0 +1,7 @@
+opmod 1
+id icy.tracker
+name Tracker
+author icy
+version 0.1.0
+core 2.31
+adds sequencer tracker

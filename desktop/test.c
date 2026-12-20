@@ -1,0 +1,95 @@
+#include <assert.h>
+#include <stdio.h>
+#include "tracker.h"
+#include "opus_plugin.h"
+#include "op1fw.h"
+
+static int held[128], attacks, releases;
+static void record(void *ctx, int col, int midi, int velocity)
+{
+    (void)ctx;
+    assert(col >= 0 && col < COLS && midi >= 0 && midi < 128);
+    assert(held[midi] == !velocity);
+    held[midi] = !!velocity;
+    if (velocity) ++attacks;
+    else ++releases;
+}
+
+static void test_core(void)
+{
+    Pattern pattern = { .cells = {
+        [0] = {{1, 100, 1}, {128, 127, 80}, {128, 80, 12}, {61, 70, 25}},
+        [1] = {{61, 80, 4}, {OFF}, {65}, {OFF}},
+        [63] = {{1, 90, 60}}
+    } };
+    Player p = {0};
+    tick(&p, &pattern, record, NULL);
+    assert(attacks == 3 && held[0] && held[127] && held[60]);
+    tick(&p, &pattern, record, NULL);
+    assert(releases == 1 && !held[0]);
+    for (int t = 2; t < 24; ++t) tick(&p, &pattern, record, NULL);
+    assert(releases == 1);
+    tick(&p, &pattern, record, NULL);
+    assert(releases == 3 && attacks == 5 && held[60] && held[64]);
+    for (int t = 25; t < ROWS * 24; ++t) tick(&p, &pattern, record, NULL);
+    assert(!p.row && !p.phase && held[0]);
+    tick(&p, &pattern, record, NULL);
+    assert(attacks == 9 && releases == 6);
+    stop(&p, record, NULL);
+    stop(&p, record, NULL);
+    assert(attacks == releases && !p.phase && !p.row);
+}
+
+static const struct opus_sequencer *registered;
+int opus_seq_register(struct opl_self *self, const struct opus_sequencer *seq)
+{
+    (void)self;
+    registered = seq;
+    return 0;
+}
+void fw_make_midinote(void *ev, int index, int velocity)
+{
+    int *e = ev;
+    assert(index >= 0 && index < 24);
+    e[0] = index + 53 + 12;
+    e[1] = velocity;
+    e[2] = 1;
+}
+void fw_vc_note_on(void *ev, int param)
+{
+    int *e = ev;
+    assert(!param && !e[2]);
+    record(NULL, 0, e[0], e[1]);
+}
+void fw_vc_note_off(void *ev) { record(NULL, 0, *(int *)ev, 0); }
+
+static void test_probe(void)
+{
+    assert(opl_init(NULL) == 0 && registered);
+    assert(registered->player(0) != registered->player(1));
+    for (int m = 0; m < 2; ++m) {
+        void *obj = registered->player(m);
+        const struct opus_os_vfn *vt = *(const struct opus_os_vfn **)obj;
+        void (*step)(void *, int) = vt[5].fn;
+        void (*halt)(void *) = vt[7].fn;
+        step(obj, 0);
+        assert(held[60] && held[64] && held[67]);
+        for (int t = 1; t <= 12; ++t) step(obj, t);
+        assert(attacks == releases);
+        registered->midi_start(m);
+        step(obj, 0);
+        assert(held[60]);
+        registered->chosen(m, 0);
+        assert(attacks == releases);
+        step(obj, 0);
+        halt(obj);
+        assert(attacks == releases);
+    }
+}
+
+int main(void)
+{
+    test_core();
+    test_probe();
+    printf("ok: %d attacks, %d releases, pattern %zu bytes\n", attacks, releases, sizeof(Pattern));
+}

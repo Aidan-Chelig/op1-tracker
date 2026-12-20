@@ -10,10 +10,10 @@ _Static_assert(sizeof(int) == 4, "VoiceCtl event word size");
 
 /* Fixed test phrase, one bar apart. The editor will replace this data. */
 static const Pattern phrase = { .cells = {
-    [0]  = {{60 + 1, 90, 12}, {64 + 1, 75, 12}, {67 + 1, 75, 12}},
-    [16] = {{62 + 1, 90, 12}},
-    [32] = {{64 + 1, 90, 12}},
-    [48] = {{67 + 1, 90, 12}}
+    [0]  = {{60 + 1, 90, 12, 0}, {64 + 1, 75, 12, 0}, {67 + 1, 75, 12, 0}},
+    [16] = {{62 + 1, 90, 24, 0x37}}, /* D F A D F A */
+    [32] = {{64 + 1, 90, 12, 0}},
+    [48] = {{67 + 1, 90, 12, 0}}
 } };
 
 typedef struct {

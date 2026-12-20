@@ -1,14 +1,19 @@
 #ifndef TRACKER_H
 #define TRACKER_H
 
+#define HXCMOD_MAXCHANNELS 4
+#define HXCMOD_MOD_FILE_IN_ROM
+#include "hxcmod.h"
+
 /* Zero-filled cells are rests. Pitch is MIDI + 1 so MIDI zero is playable. */
-enum { ROWS = 64, COLS = 4, OFF = 129, TICKS_PER_ROW = 96 / 4 };
+enum { ROWS = 64, COLS = NUMMAXCHANNELS, OFF = 129, TICKS_PER_ROW = 96 / 4 };
 typedef unsigned char Byte;
-typedef struct { Byte pitch, velocity, gate; } Cell;
+typedef struct { Byte pitch, velocity, gate, arp; } Cell;
 typedef struct { Cell cells[ROWS][COLS]; } Pattern;
 typedef struct {
     Byte row, phase;
     Byte held[COLS], remaining[COLS];
+    modcontext mod;
 } Player;
 
 /* Velocity zero releases a note. The sink must complete synchronously. */

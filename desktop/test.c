@@ -18,9 +18,9 @@ static void record(void *ctx, int col, int midi, int velocity)
 static void test_core(void)
 {
     Pattern pattern = { .cells = {
-        [0] = {{1, 100, 1}, {128, 127, 80}, {128, 80, 12}, {61, 70, 25}},
-        [1] = {{61, 80, 4}, {OFF}, {65}, {OFF}},
-        [63] = {{1, 90, 60}}
+        [0] = {{1, 100, 1, 0}, {128, 127, 80, 0}, {128, 80, 12, 0}, {61, 70, 25, 0}},
+        [1] = {{61, 80, 4, 0}, {.pitch = OFF}, {.pitch = 65}, {.pitch = OFF}},
+        [63] = {{1, 90, 60, 0}}
     } };
     Player p = {0};
     tick(&p, &pattern, record, NULL);
@@ -94,11 +94,16 @@ static void test_probe(void)
         int before = attacks;
         for (int t = 0; t <= 16 * 96; ++t) {
             step(obj, t % 48);
-            if (t == 4 * 96) assert(held[62]);
+            int offset = t - 4 * 96;
+            if (offset >= 0 && offset < 24) {
+                const int arp[] = {62, 65, 69};
+                assert(held[arp[(offset / 4) % 3]] && attacks == releases + 1);
+            }
+            if (offset == 24) assert(attacks == releases);
             if (t == 8 * 96) assert(held[64]);
             if (t == 12 * 96) assert(held[67]);
         }
-        assert(attacks == before + 9 && held[60] && held[64] && held[67]);
+        assert(attacks == before + 14 && held[60] && held[64] && held[67]);
         void (*changed)(void *) = vt[4].fn;
         changed(obj);
         assert(attacks == releases);

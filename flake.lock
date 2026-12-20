@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "hxc": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1769642742,
+        "narHash": "sha256-/iBCMdwC11EkY3LnpsfbzgnJP0yc15kFjM84yBMOwH8=",
+        "owner": "jfdelnero",
+        "repo": "HxCModPlayer",
+        "rev": "cb5c9f586b61eacc3b6f038f2129db9fb9a1e08e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "jfdelnero",
+        "repo": "HxCModPlayer",
+        "rev": "cb5c9f586b61eacc3b6f038f2129db9fb9a1e08e",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797460341,
@@ -35,6 +52,7 @@
     },
     "root": {
       "inputs": {
+        "hxc": "hxc",
         "nixpkgs": "nixpkgs",
         "opus": "opus"
       }

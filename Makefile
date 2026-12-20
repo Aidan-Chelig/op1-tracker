@@ -1,5 +1,5 @@
 SDK ?= ../opus-sdk/plugin-kit
-FLAGS = -std=c11 -Wall -Wextra -Werror -Icore -I$(SDK)/sdk
+FLAGS = -std=c11 -Wall -Wextra -Werror -Icore -I$(SDK)/sdk -I$(HXC)
 SOURCES = core/tracker.c plugin/probe.c desktop/test.c
 TOOL = python3 $(SDK)/plugin_tool.py
 
@@ -28,5 +28,6 @@ example: | build
 probe: | build
 	mkdir -p build/icy.tracker
 	cp plugin/manifest.txt plugin/probe.c core/tracker.[ch] build/icy.tracker/
+	install -m644 $(HXC)/hxcmod.h $(HXC)/hxcmod.inc build/icy.tracker/
 	$(TOOL) build build/icy.tracker --out build/tracker.opmod
 	$(TOOL) show build/tracker.opmod

@@ -1,6 +1,7 @@
 #include "opus_plugin.h"
 #include "op1fw.h"
-#include "tracker.h"
+#include "editor.h"
+#include "grid.h"
 
 #ifdef __bfin__
 _Static_assert(sizeof(struct opus_os_vfn) == 8, "OS dispatch stride");
@@ -8,7 +9,7 @@ _Static_assert(__builtin_offsetof(struct opus_os_vfn, fn) == 4, "OS dispatch off
 _Static_assert(sizeof(int) == 4, "VoiceCtl event word size");
 #endif
 
-/* Fixed test phrase, one bar apart. The editor will replace this data. */
+/* Initial pattern, copied separately for synth and drum. */
 static const Pattern phrase = { .cells = {
     [0]  = {{60 + 1, 90, 12, 0}, {64 + 1, 75, 12, 0}, {67 + 1, 75, 12, 0}},
     [16] = {{62 + 1, 90, 24, 0x37}}, /* D F A D F A */
@@ -20,6 +21,9 @@ typedef struct {
     const struct opus_os_vfn *methods;
     Player clock;
     int events[COLS][4];
+    Editor editor;
+    Cell row[COLS];
+    unsigned consumed;
 } Instrument;
 
 static void output(void *ctx, int col, int midi, int velocity)
@@ -27,12 +31,18 @@ static void output(void *ctx, int col, int midi, int velocity)
     Instrument *instrument = ctx;
     int *event = instrument->events[col];
     if (!velocity) {
+        if (event[0] < 0) return;
         event[1] = 0;
         fw_vc_note_off(event);
         return;
     }
-    /* This probe uses only the physical keyboard range at octave zero. */
-    fw_make_midinote(event, midi - 53, velocity);
+    /* Construct with a physical key, then restore absolute pitch. */
+    int key = midi - 53;
+    if (instrument->editor.drum && (unsigned)key >= 24) {
+        event[0] = -1;
+        return;
+    }
+    fw_make_midinote(event, (unsigned)key < 24 ? key : 0, velocity);
     event[0] = midi;
     event[2] = 0; /* no USB echo */
     fw_vc_note_on(event, 0);
@@ -42,12 +52,19 @@ static void reset(void *obj)
 {
     Instrument *i = obj;
     stop(&i->clock, output, i);
+    i->editor.play = -1;
 }
 static void advance(void *obj, int pos)
 {
     Instrument *i = obj;
     (void)pos; /* wraps at 48, not an absolute position */
-    tick(&i->clock, &phrase, output, i);
+    /* Latch once so edits cannot change a running arpeggio. */
+    if (!i->clock.phase) {
+        i->editor.play = i->clock.row;
+        for (int c = 0; c < COLS; ++c)
+            i->row[c] = read_cell(&i->editor, i->clock.row, c);
+    }
+    tick_row(&i->clock, i->row, output, i);
 }
 static int idle(void *i) { (void)i; return 0; }
 static int down(void *i, int key, int shift)
@@ -67,11 +84,77 @@ static void *player(int mode) { return &instruments[mode]; }
 static void restart(int mode) { reset(player(mode)); }
 static void chosen(int mode, int on) { if (!on) restart(mode); }
 
+static int page_turn(struct opus_page *pg, int encoder, int detents)
+{
+    if ((unsigned)pg->where > 1 || (unsigned)encoder > 7) return 0;
+    turn(&instruments[pg->where].editor, encoder & 3, detents, encoder >= 4 || fw_shift_held());
+    return 1;
+}
+
+/* fw_key_to_index asserts on any code outside the documented keyboard. */
+static int musical(int k)
+{
+    return (k >= 0x0d && k <= 0x0f) || (k >= 0x16 && k <= 0x20) ||
+           (k >= 0x27 && k <= 0x2a) || (k >= 0x30 && k <= 0x35);
+}
+
+static int page_key(struct opus_page *pg, int k, int pressed)
+{
+    if ((unsigned)pg->where > 1) return 0;
+    Instrument *i = &instruments[pg->where];
+    Editor *e = &i->editor;
+    if (musical(k)) {
+        int index = fw_key_to_index(k);
+        if ((unsigned)index >= 24) return 0;
+        unsigned bit = 1u << index;
+        int taken = (i->consumed & bit) != 0;
+        i->consumed &= ~bit;
+        if (!pressed) return taken;
+        if (!e->cursor.write || e->cursor.help) return 0;
+        int event[4];
+        fw_make_midinote(event, index, 100);
+        enter_note(e, e->drum ? index+53 : event[0]);
+        i->consumed |= bit;
+        return 1;
+    }
+    enum Action a;
+    switch (k) {
+    case 0x06: a = fw_shift_held() ? FOLLOW : GRID; break;
+    case 0x07: a = fw_shift_held() ? INSERT_OFF : DETAIL; break;
+    case 0x08: a = WRITE; break;
+    case 0x09: a = HELP; break;
+    case 0x0a: a = COPY; break;
+    case 0x0b: a = PASTE; break;
+    case 0x0c: a = fw_shift_held() ? UNDO : CLEAR; break;
+    default: return 0;
+    }
+    if (pressed) action(e,a);
+    return 1;
+}
+
+static void screen_init(void *scr) { (void)scr; }
+static void screen_draw(void *scr, int dt)
+{
+    (void)dt;
+    struct opus_page pg;
+    struct opus_tempo tempo = {.size = sizeof tempo};
+    int width = 0;
+    fw_screen_draw(scr);
+    if (!opus_page_now(&pg) || (unsigned)pg.where > 1) return;
+    opus_tempo(&tempo);
+    unsigned short *frame = opus_page_pixels(&width);
+    draw_editor(&instruments[pg.where].editor, frame, width, (tempo.mbpm + 500) / 1000);
+}
 int opl_init(struct opl_self *self)
 {
     static const struct opus_sequencer seq = {
         .size = sizeof(struct opus_sequencer), .name = "tracker",
-        .player = player, .midi_start = restart, .chosen = chosen
+        .player = player, .midi_start = restart, .chosen = chosen,
+        .svg = "/yaffs2/mod/icy.tracker/grid.svg",
+        .screen_init = screen_init, .screen_draw = screen_draw,
+        .page_key = page_key, .page_turn = page_turn
     };
+    if (opus_art_text(self, "grid.svg", svg, sizeof svg - 1) < 0) return -1;
+    for (int m = 0; m < 2; ++m) editor_init(&instruments[m].editor, &phrase, m);
     return opus_seq_register(self, &seq) < 0 ? -1 : 0;
 }

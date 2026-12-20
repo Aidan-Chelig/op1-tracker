@@ -1,0 +1,124 @@
+#include "editor.h"
+
+_Static_assert(sizeof(unsigned) == 4, "cell publication requires 32 bits");
+static unsigned pack(Cell c)
+{
+    return c.pitch | (unsigned)c.velocity << 8 | (unsigned)c.gate << 16 | (unsigned)c.arp << 24;
+}
+
+Cell read_cell(const Editor *e, int row, int col)
+{
+    unsigned n = e->cells[row][col];
+    return (Cell){n, n >> 8, n >> 16, n >> 24};
+}
+
+void editor_init(Editor *e, const Pattern *seed, int drum)
+{
+    e->play = -1;
+    e->drum = drum;
+    e->cursor.step = 1;
+    for (int r = 0; r < ROWS; ++r)
+        for (int c = 0; c < COLS; ++c)
+            e->cells[r][c] = pack(seed->cells[r][c]);
+}
+
+static void anchor(Editor *e)
+{
+    int play = e->play;
+    if (e->cursor.follow && play >= 0) e->cursor.row = play;
+    e->cursor.follow = 0;
+}
+
+static void change(Editor *e, unsigned value)
+{
+    int r = e->cursor.row, c = e->cursor.col;
+    if (e->cells[r][c] == value) return;
+    e->previous = e->cells[r][c];
+    e->undo_row = r;
+    e->undo_col = c;
+    e->has_undo = 1;
+    e->cells[r][c] = value;
+}
+
+static int clamp(int n, int low, int high)
+{
+    return n < low ? low : n > high ? high : n;
+}
+
+void enter_note(Editor *e, int midi)
+{
+    volatile Cursor *s = &e->cursor;
+    if (!s->write || s->help || midi < 0 || midi > 127) return;
+    anchor(e);
+    Cell cell = read_cell(e, s->row, s->col);
+    cell.pitch = midi + 1;
+    change(e, pack(cell));
+    s->row = (s->row + s->step) % ROWS;
+}
+
+void turn(Editor *e, int encoder, int delta, int shift)
+{
+    volatile Cursor *s = &e->cursor;
+    if (!delta || s->help) return;
+    delta = clamp(delta, -255, 255);
+    if (encoder == 3) {
+        s->step = clamp(s->step + delta, 0, 16);
+        return;
+    }
+    anchor(e);
+    if (encoder == 0) {
+        s->row = (s->row + delta * (shift ? 4 : 1)) & (ROWS - 1);
+    } else if (encoder == 1) {
+        if (s->detail && !shift) s->field = clamp(s->field + delta, 0, FIELDS - 1);
+        else s->col = clamp(s->col + delta, 0, COLS - 1);
+    } else if (encoder == 2) {
+        Cell c = read_cell(e, s->row, s->col);
+        if (!c.pitch || c.pitch == OFF) {
+            c.pitch = e->drum ? 54 : 61;
+            if (!s->detail || s->field == NOTE) delta = 0;
+        }
+        switch (s->detail ? s->field : NOTE) {
+        case NOTE:
+            c.pitch = clamp(c.pitch + delta * (shift ? 12 : 1), e->drum ? 54 : 1, e->drum ? 77 : 128);
+            break;
+        case VELOCITY:
+            c.velocity = clamp((c.velocity ? c.velocity : 100) + delta * (shift ? 8 : 1), 1, 127);
+            break;
+        case GATE:
+            c.gate = clamp((c.gate ? c.gate : 24) + delta * (shift ? 6 : 1), 1, 255);
+            break;
+        case ARP_X: c.arp = (clamp((c.arp >> 4) + delta, 0, 15) << 4) | (c.arp & 15); break;
+        case ARP_Y: c.arp = (c.arp & 240) | clamp((c.arp & 15) + delta, 0, 15); break;
+        }
+        change(e, pack(c));
+    }
+}
+
+void action(Editor *e, enum Action key)
+{
+    volatile Cursor *s = &e->cursor;
+    if (key == HELP) { s->help = !s->help; return; }
+    if (s->help && key != GRID && key != DETAIL && key != WRITE) return;
+    s->help = 0;
+    if (key == GRID || key == DETAIL) {
+        s->detail = key == DETAIL;
+        return;
+    }
+    if (key == FOLLOW && !s->follow) { s->follow = 1; return; }
+    anchor(e);
+    switch (key) {
+    case WRITE: s->write = !s->write; break;
+    case CLEAR: change(e, 0); break;
+    case INSERT_OFF: change(e, OFF); break;
+    case COPY: e->clip = e->cells[s->row][s->col]; e->has_clip = 1; break;
+    case PASTE: if (e->has_clip) change(e, e->clip); break;
+    case UNDO:
+        if (e->has_undo) {
+            s->row = e->undo_row;
+            s->col = e->undo_col;
+            change(e, e->previous); /* swap: repeat to redo */
+        }
+        break;
+    default: break;
+    }
+}

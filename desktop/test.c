@@ -97,6 +97,13 @@ static void test_probe(void)
             int offset = t - 4 * 96;
             if (offset >= 0 && offset < 24) {
                 const int arp[] = {62, 65, 69};
+                /* Erasing the playing row must not truncate the effect. */
+                if (!offset) {
+                    struct opus_page pg = {.where = m};
+                    assert(registered->page_turn(&pg, 0, 16));
+                    assert(registered->page_key(&pg, 0x0c, 1));
+                    assert(registered->page_key(&pg, 0x0c, 0));
+                }
                 assert(held[arp[(offset / 4) % 3]] && attacks == releases + 1);
             }
             if (offset == 24) assert(attacks == releases);
@@ -110,9 +117,12 @@ static void test_probe(void)
     }
 }
 
+void test_display(const struct opus_sequencer *seq);
 int main(void)
 {
     test_core();
     test_probe();
+    test_display(registered);
+    assert(attacks == releases);
     printf("ok: %d attacks, %d releases, pattern %zu bytes\n", attacks, releases, sizeof(Pattern));
 }

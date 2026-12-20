@@ -38,7 +38,11 @@ void stop(Player *p, Output send, void *ctx)
 
 void tick(Player *p, const Pattern *pattern, Output send, void *ctx)
 {
-    const Cell *row = pattern->cells[p->row];
+    tick_row(p, pattern->cells[p->row], send, ctx);
+}
+
+void tick_row(Player *p, const Cell row[COLS], Output send, void *ctx)
+{
     Byte next[COLS] = {0};
     for (int col = 0; col < COLS; ++col) {
         const Cell *c = &row[col];

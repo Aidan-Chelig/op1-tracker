@@ -18,6 +18,7 @@ typedef struct {
 
 /* Velocity zero releases a note. The sink must complete synchronously. */
 typedef void (*Output)(void *context, int column, int midi, int velocity);
+void tick_row(Player *p, const Cell row[COLS], Output send, void *context);
 void tick(Player *p, const Pattern *pattern, Output send, void *context);
 void stop(Player *p, Output send, void *context);
 

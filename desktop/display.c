@@ -1,0 +1,145 @@
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "editor.h"
+#include "opus_plugin.h"
+#include "op1fw.h"
+
+static struct opus_page page;
+static unsigned short frame[400 * 256];
+static int width, shift;
+
+int opus_art_text(struct opl_self *self, const char *name, const char *svg, unsigned len)
+{
+    (void)self;
+    assert(name && len == strlen(svg) && !strncmp(svg, "<svg", 4));
+    return 0;
+}
+void fw_screen_draw(void *screen) { (void)screen; }
+int fw_shift_held(void) { return shift; }
+int fw_key_to_index(int key) { assert(key == 0x0d); return 0; }
+int opus_page_now(struct opus_page *out) { *out = page; return 1; }
+void opus_tempo(struct opus_tempo *t) { t->mbpm = 120000; }
+unsigned short *opus_page_pixels(int *rows) { *rows = width; return frame; }
+
+static void snapshot(const struct opus_sequencer *seq, const char *name, int size)
+{
+    width = size;
+    memset(frame, 0, sizeof frame);
+    seq->screen_draw(NULL, 0);
+    unsigned lit = 0;
+    for (int i = 0; i < 400 * 256; ++i) {
+        if (!frame[i]) continue;
+        assert(i / 256 < width && i % 256 >= 2 && i % 256 < width / 2);
+        ++lit;
+    }
+    assert(lit > 1000);
+    if (!getenv("TRACKER_RENDER")) return;
+    FILE *out = fopen(name, "wb");
+    assert(out);
+    fprintf(out, "P6\n%d %d\n255\n", width, width / 2);
+    for (int y = 0; y < width / 2; ++y) {
+        for (int x = 0; x < width; ++x) {
+            unsigned rgb = frame[256 * (width - 1 - x) + y];
+            fputc((rgb >> 11) * 255 / 31, out);
+            fputc(((rgb >> 5) & 63) * 255 / 63, out);
+            fputc((rgb & 31) * 255 / 31, out);
+        }
+    }
+    assert(!fclose(out));
+}
+
+static void test_edits(void)
+{
+    Editor e = {0};
+    editor_init(&e, &(Pattern){0}, 0);
+    turn(&e, 0, -1, 0);
+    turn(&e, 1, 10, 0);
+    enter_note(&e, 0);
+    assert(!read_cell(&e, 63, 3).pitch);
+    action(&e, WRITE);
+    enter_note(&e, 0);
+    assert(!e.cursor.row && read_cell(&e, 63, 3).pitch == 1);
+    action(&e, FOLLOW);
+    e.play = 63;
+    action(&e, COPY);
+    assert(!e.cursor.follow && e.cursor.row == 63);
+    turn(&e, 0, 1, 1);
+    action(&e, PASTE);
+    assert(read_cell(&e, 3, 3).pitch == 1);
+    action(&e, INSERT_OFF);
+    assert(read_cell(&e, 3, 3).pitch == OFF);
+    action(&e, UNDO);
+    assert(read_cell(&e, 3, 3).pitch == 1);
+    action(&e, UNDO);
+    assert(read_cell(&e, 3, 3).pitch == OFF);
+    action(&e, DETAIL);
+    for (int f = NOTE; f < FIELDS; ++f) {
+        turn(&e, 2, 255, 1);
+        turn(&e, 2, 255, 1);
+        turn(&e, 1, 1, 0);
+    }
+    Cell c = read_cell(&e, 3, 3);
+    assert(c.pitch == 128 && c.velocity == 127 && c.gate == 255 && c.arp == 255);
+    assert(e.cursor.field == ARP_Y);
+    turn(&e, 3, 100, 0);
+    assert(e.cursor.step == 16);
+    turn(&e, 3, -100, 0);
+    enter_note(&e, 60);
+    assert(e.cursor.row == 3);
+    action(&e, HELP);
+    turn(&e, 0, 1, 0);
+    enter_note(&e, 61);
+    assert(e.cursor.row == 3 && read_cell(&e, 3, 3).pitch == 61);
+}
+
+static void tap(const struct opus_sequencer *seq, int key)
+{
+    assert(seq->page_key(&page, key, 1));
+    assert(seq->page_key(&page, key, 0));
+}
+
+void test_display(const struct opus_sequencer *seq)
+{
+    test_edits();
+    seq->screen_init(NULL);
+    /* test_probe erased row 10 (hex) in both instruments. */
+    assert(seq->page_turn(&page, 0, -16));
+    assert(!seq->page_key(&page, 0x0d, 1));
+    tap(seq, 0x08);
+    assert(!seq->page_key(&page, 0x0d, 0));
+    assert(seq->page_key(&page, 0x0d, 1));
+    tap(seq, 0x08);
+    assert(seq->page_key(&page, 0x0d, 0));
+    void *obj = seq->player(0);
+    const struct opus_os_vfn *vt = *(const struct opus_os_vfn **)obj;
+    void (*step)(void *, int) = vt[5].fn;
+    step(obj, 0);
+    tap(seq, 0x08);
+    for (int n = 0; n < 4; ++n) {
+        tap(seq, 0x0d);
+        assert(seq->page_turn(&page, 0, -1));
+        assert(seq->page_turn(&page, 2, n * 2));
+        assert(seq->page_turn(&page, 0, 1));
+    }
+    shift = 1;
+    tap(seq, 0x07);
+    shift = 0;
+    assert(seq->page_turn(&page, 0, -2));
+    tap(seq, 0x07);
+    assert(seq->page_turn(&page, 1, 3));
+    assert(seq->page_turn(&page, 2, 4));
+    assert(seq->page_turn(&page, 1, 1));
+    assert(seq->page_turn(&page, 2, 7));
+    tap(seq, 0x06);
+    snapshot(seq, "build/grid.ppm", 320);
+    tap(seq, 0x07);
+    snapshot(seq, "build/cell.ppm", 376);
+    tap(seq, 0x09);
+    snapshot(seq, "build/help.ppm", 400);
+    seq->chosen(0, 0);
+    page.where = 1;
+    assert(seq->page_turn(&page, 0, -16));
+    snapshot(seq, "build/drum.ppm", 376);
+}

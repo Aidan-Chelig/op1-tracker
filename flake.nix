@@ -10,10 +10,31 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       SDK = "${opus}/plugin-kit";
-    in {
-      devShells.${system}.default = pkgs.mkShell {
+      blackfin = pkgs.callPackage ./blackfin.nix {};
+      host = pkgs.mkShell {
         inherit SDK;
         packages = [ pkgs.python3 pkgs.gnumake ];
+      };
+    in {
+      packages.${system} = {
+        inherit blackfin;
+        default = pkgs.stdenvNoCC.mkDerivation {
+          name = "icy-tracker";
+          src = self;
+          inherit SDK;
+          OP1_BFIN_TOOLCHAIN = blackfin;
+          nativeBuildInputs = [ pkgs.python3 ];
+          buildPhase = "make probe";
+          installPhase = "install -Dm644 build/tracker.opmod $out/tracker.opmod";
+        };
+      };
+      devShells.${system} = {
+        default = host;
+        device = pkgs.mkShell {
+          inputsFrom = [ host ];
+          inherit SDK;
+          OP1_BFIN_TOOLCHAIN = blackfin;
+        };
       };
       checks.${system}.host = pkgs.stdenv.mkDerivation {
         name = "tracker-check";

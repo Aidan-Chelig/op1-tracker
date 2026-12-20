@@ -61,7 +61,12 @@ void fw_vc_note_on(void *ev, int param)
     assert(!param && !e[2]);
     record(NULL, 0, e[0], e[1]);
 }
-void fw_vc_note_off(void *ev) { record(NULL, 0, *(int *)ev, 0); }
+void fw_vc_note_off(void *ev)
+{
+    int *e = ev;
+    assert(!e[1] && !e[2]);
+    record(NULL, 0, e[0], 0);
+}
 
 static void test_probe(void)
 {
@@ -83,6 +88,19 @@ static void test_probe(void)
         assert(attacks == releases);
         step(obj, 0);
         halt(obj);
+        assert(attacks == releases);
+
+        /* Simulate one four-bar loop and the first tick after wrap. */
+        int before = attacks;
+        for (int t = 0; t <= 16 * 96; ++t) {
+            step(obj, t % 48);
+            if (t == 4 * 96) assert(held[62]);
+            if (t == 8 * 96) assert(held[64]);
+            if (t == 12 * 96) assert(held[67]);
+        }
+        assert(attacks == before + 9 && held[60] && held[64] && held[67]);
+        void (*changed)(void *) = vt[4].fn;
+        changed(obj);
         assert(attacks == releases);
     }
 }

@@ -2,6 +2,12 @@
 #include "op1fw.h"
 #include "tracker.h"
 
+#ifdef __bfin__
+_Static_assert(sizeof(struct opus_os_vfn) == 8, "OS dispatch stride");
+_Static_assert(__builtin_offsetof(struct opus_os_vfn, fn) == 4, "OS dispatch offset");
+_Static_assert(sizeof(int) == 4, "VoiceCtl event word size");
+#endif
+
 /* Fixed test phrase, one bar apart. The editor will replace this data. */
 static const Pattern phrase = { .cells = {
     [0]  = {{60 + 1, 90, 12}, {64 + 1, 75, 12}, {67 + 1, 75, 12}},
@@ -21,6 +27,7 @@ static void output(void *ctx, int col, int midi, int velocity)
     Instrument *instrument = ctx;
     int *event = instrument->events[col];
     if (!velocity) {
+        event[1] = 0;
         fw_vc_note_off(event);
         return;
     }

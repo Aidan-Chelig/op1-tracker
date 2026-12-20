@@ -25,12 +25,26 @@ Prioritize these checks before building out the release checklist:
 2. Add a 320 x 160 editor after the probe. Keep content within y=2..146. Use page-local encoder detents. Leave octave arrows to the OS and verify Record and FN conflicts before binding them. Keep displayed edits separate from the tick thread with a bounded handoff.
 3. Measure before setting project limits. One dense pattern costs 768 bytes before effects. The tick path uses fixed storage and bounded scans. Measure worst-case timing with chords and effects on the device. Budget undo and arrangements separately. Save versioned patterns from the main thread. Defer sample engines, live recording and parameter effects until single-instrument playback is reliable.
 
-## Device build milestone
+## Build the device probe
 
-The flake pins the SDK and host tools. The Linux Blackfin cross compiler is a separate prerequisite (SDK baseline GCC 13.3.0 and binutils 2.38). Set `OP1_BFIN_TOOLCHAIN` to its prefix containing `bin/`, enter `nix develop`, then run:
+Run `nix build -o build/package` for `build/package/tracker.opmod`. On the first build allow time to compile Blackfin GCC 13.3.0 and binutils 2.38. The host shell and tests do not need the cross compiler.
+
+For local iteration, enter `nix develop .#device` and run:
 
     python3 "$SDK/plugin_tool.py" doctor
     make example
     make probe
 
-Inspect the SDK reports before testing. The probe uses a fixed C major chord followed by D, E and G one bar apart, repeated every four bars. It uses absolute MIDI pitches, disables USB echo for generated notes and leaves the default Finger screen and controls in place. It does not read desktop edits. Host tests mock the firmware calls, not Blackfin binary layout, scheduling, routing or audio. First validate the SDK example and back up the device before any plugin tests.
+Inspect the SDK reports for `build/bitcrush.opmod` (the SDK example) and `build/tracker.opmod`. Keep the matching `build/tracker.build` directory to decode crash logs.
+
+## First hardware test
+
+This is a fixed test pattern, independent of desktop edits. Use an original OP-1 already running Opus 2 on firmware #246 with core 2.31 or later. Back up tape and sounds first. Test at low volume, with recording off.
+
+1. Press Shift + COM, then T3. Copy `tracker.opmod` into `mods/`, eject and restart. On core 2.53 with developer mode enabled, wait for automatic restart instead.
+2. Press Synth + Drum + Tape + Mixer together, then T2. Turn blue to Tracker and check for `loaded`.
+3. Select a polyphonic synth with short attack and release. Press Shift + Sequencer, choose `tracker` and enable the sequencer. Expect the stock Finger screen, not an editor.
+4. Listen for a short C major chord followed by D, E and G, one bar apart. At 120 BPM expect two seconds between attacks and eight seconds per loop. The probe uses absolute pitches and suppresses generated USB MIDI echo.
+5. Stop the sequencer and check for stuck notes. Report the core version, load status and what you heard. Test drums separately after the synth test.
+
+To remove, delete `tracker.opmod` from `mods/` in disk mode, eject and restart. If startup fails, hold Stop while powering on to skip plugins. Save any crash log from `logs/` before retrying.

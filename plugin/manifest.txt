@@ -2,7 +2,7 @@ opmod 1
 id icy.tracker
 name Tracker
 author icy
-version 0.3.0
+version 0.3.1
 core 2.31
 adds sequencer tracker
 uses blue_turn modal "row / shift four rows"

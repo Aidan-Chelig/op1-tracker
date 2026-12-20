@@ -19,15 +19,22 @@ int opus_art_text(struct opl_self *self, const char *name, const char *svg, unsi
 void fw_screen_draw(void *screen) { (void)screen; }
 int fw_shift_held(void) { return shift; }
 int fw_key_to_index(int key) { assert(key == 0x0d); return 0; }
-int opus_page_now(struct opus_page *out) { *out = page; return 1; }
+static int page_known;
+int opus_page_now(struct opus_page *out) { *out = page; return page_known; }
 void opus_tempo(struct opus_tempo *t) { t->mbpm = 120000; }
-unsigned short *opus_page_pixels(int *rows) { *rows = width; return frame; }
+static void (*begin)(void);
+static void (*finish)(unsigned short *);
+void opus_on_frame_begin(struct opl_self *self, void (*fn)(void)) { (void)self; begin = fn; }
+void opus_on_frame(struct opl_self *self, void (*fn)(unsigned short *)) { (void)self; finish = fn; }
+int opus_panel_size(int *cols) { if (cols) *cols = width / 2; return width; }
 
 static void snapshot(const struct opus_sequencer *seq, const char *name, int size)
 {
     width = size;
     memset(frame, 0, sizeof frame);
+    begin();
     seq->screen_draw(NULL, 0);
+    finish(frame);
     unsigned lit = 0;
     for (int i = 0; i < 400 * 256; ++i) {
         if (!frame[i]) continue;
@@ -104,6 +111,9 @@ void test_display(const struct opus_sequencer *seq)
 {
     test_edits();
     seq->screen_init(NULL);
+    assert(begin && finish);
+    page.kind = OPUS_PAGE_SEQ;
+    page.module = seq;
     /* test_probe erased row 10 (hex) in both instruments. */
     assert(seq->page_turn(&page, 0, -16));
     assert(!seq->page_key(&page, 0x0d, 1));
@@ -134,6 +144,12 @@ void test_display(const struct opus_sequencer *seq)
     assert(seq->page_turn(&page, 2, 7));
     tap(seq, 0x06);
     snapshot(seq, "build/grid.ppm", 320);
+    /* No page info and no Tracker draw on the next frame: leave it alone. */
+    begin();
+    memset(frame, 0, sizeof frame);
+    finish(frame);
+    for (unsigned i = 0; i < sizeof frame / sizeof *frame; ++i) assert(!frame[i]);
+    page_known = 1;
     tap(seq, 0x07);
     snapshot(seq, "build/cell.ppm", 376);
     tap(seq, 0x09);

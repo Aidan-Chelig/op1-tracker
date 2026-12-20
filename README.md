@@ -1,6 +1,8 @@
 # Tracker for the original OP-1
 
-Native Opus 2 sequencer for firmware #246, core 2.31 or later. Playback was confirmed on an original OP-1 with 0.2.0. The 0.3.0 editor awaits hardware testing.
+Native Opus 2 sequencer for firmware #246, core 2.31 or later. Playback was confirmed on an original OP-1 with 0.2.0. After a black screen on 0.3.0, version 0.3.1 draws the grid in the frame callback. Hardware confirmation pending.
+
+If the grid is missing, report whether you see four coloured bars (the base document) or a completely black screen, along with your Opus core version.
 
 ## Edit a pattern
 

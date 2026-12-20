@@ -82,11 +82,17 @@ static const struct opus_os_vfn methods[] = {
 static Instrument instruments[2] = {{.methods = methods}, {.methods = methods}};
 static void *player(int mode) { return &instruments[mode]; }
 static void restart(int mode) { reset(player(mode)); }
-static void chosen(int mode, int on) { if (!on) restart(mode); }
+static volatile int last_mode;
+static void chosen(int mode, int on)
+{
+    if (!on) restart(mode);
+    else if ((unsigned)mode < 2) last_mode = mode;
+}
 
 static int page_turn(struct opus_page *pg, int encoder, int detents)
 {
     if ((unsigned)pg->where > 1 || (unsigned)encoder > 7) return 0;
+    last_mode = pg->where;
     turn(&instruments[pg->where].editor, encoder & 3, detents, encoder >= 4 || fw_shift_held());
     return 1;
 }
@@ -101,6 +107,7 @@ static int musical(int k)
 static int page_key(struct opus_page *pg, int k, int pressed)
 {
     if ((unsigned)pg->where > 1) return 0;
+    last_mode = pg->where;
     Instrument *i = &instruments[pg->where];
     Editor *e = &i->editor;
     if (musical(k)) {
@@ -132,29 +139,47 @@ static int page_key(struct opus_page *pg, int k, int pressed)
     return 1;
 }
 
+/* The OS draws the sequencer document. Use the completed frame instead
+ * of requiring a page pixel context inside the document callback. */
+static int tracker_visible;
+static void frame_begin(void) { tracker_visible = 0; }
 static void screen_init(void *scr) { (void)scr; }
 static void screen_draw(void *scr, int dt)
 {
     (void)dt;
-    struct opus_page pg;
-    struct opus_tempo tempo = {.size = sizeof tempo};
-    int width = 0;
     fw_screen_draw(scr);
-    if (!opus_page_now(&pg) || (unsigned)pg.where > 1) return;
-    opus_tempo(&tempo);
-    unsigned short *frame = opus_page_pixels(&width);
-    draw_editor(&instruments[pg.where].editor, frame, width, (tempo.mbpm + 500) / 1000);
+    tracker_visible = 1;
 }
+
+static const struct opus_sequencer seq = {
+    .size = sizeof(struct opus_sequencer), .name = "tracker",
+    .player = player, .midi_start = restart, .chosen = chosen,
+    .svg = "/yaffs2/mod/icy.tracker/grid.svg",
+    .screen_init = screen_init, .screen_draw = screen_draw,
+    .page_key = page_key, .page_turn = page_turn
+};
+
+static void frame_draw(unsigned short *frame)
+{
+    struct opus_page pg;
+    int mode = last_mode;
+    if (opus_page_now(&pg)) {
+        if (pg.kind != OPUS_PAGE_SEQ || (pg.module && pg.module != &seq)) return;
+        if (!tracker_visible && pg.module != &seq) return;
+        if ((unsigned)pg.where < 2) mode = pg.where;
+    } else if (!tracker_visible) return;
+
+    struct opus_tempo tempo = {.size = sizeof tempo};
+    opus_tempo(&tempo);
+    draw_editor(&instruments[mode].editor, frame, opus_panel_size(0), (tempo.mbpm + 500) / 1000);
+}
+
 int opl_init(struct opl_self *self)
 {
-    static const struct opus_sequencer seq = {
-        .size = sizeof(struct opus_sequencer), .name = "tracker",
-        .player = player, .midi_start = restart, .chosen = chosen,
-        .svg = "/yaffs2/mod/icy.tracker/grid.svg",
-        .screen_init = screen_init, .screen_draw = screen_draw,
-        .page_key = page_key, .page_turn = page_turn
-    };
     if (opus_art_text(self, "grid.svg", svg, sizeof svg - 1) < 0) return -1;
     for (int m = 0; m < 2; ++m) editor_init(&instruments[m].editor, &phrase, m);
-    return opus_seq_register(self, &seq) < 0 ? -1 : 0;
+    if (opus_seq_register(self, &seq) < 0) return -1;
+    opus_on_frame_begin(self, frame_begin);
+    opus_on_frame(self, frame_draw);
+    return 0;
 }

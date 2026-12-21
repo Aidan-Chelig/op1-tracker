@@ -3,21 +3,29 @@
 #include "tracker.h"
 
 enum Field { NOTE, VELOCITY, GATE, ARP_X, ARP_Y, FIELDS };
-enum Action { GRID, DETAIL, WRITE, HELP, CUT, PASTE, CLEAR, UNDO, FOLLOW, INSERT_OFF };
+enum Action { GRID, DETAIL, WRITE, BANK, CUT, PASTE, CLEAR, UNDO, FOLLOW, INSERT_OFF };
+enum { SLOTS = 8 };
+enum Job { NONE, SAVE_SLOT, LOAD_SLOT, SAVE_NOW };
+enum Result { READY, SAVED, LOADED, EMPTY, CORRUPT, IO_ERROR, FULL, RECOVERED };
 enum Trigger { FREE_RUN, KEY_GATE, KEY_HOLD, TRIGGERS };
 
 typedef struct {
-    Byte row, col, field, step, detail, write, follow, help;
+    Byte row, col, field, step, detail, write, follow, bank;
     Byte length; /* active rows, 1..ROWS */
 } Cursor;
 
 typedef struct {
-    /* KeyHandler is the only writer. The single-core BF524 can publish a
-     * complete cell with one aligned 32-bit store. Readers never wait. */
+    /* KeyHandler edits one aligned word at a time. OP_Main replaces the
+     * pattern only while a load blocks editing and playback. */
     volatile unsigned cells[ROWS][COLS];
     volatile Cursor cursor;
     volatile int play; /* -1 stopped */
     volatile enum Trigger trigger;
+    volatile unsigned revision, saved;
+    volatile enum Result result, autosave;
+    volatile enum Job confirm, job;
+    volatile Byte slot, replacing;
+    volatile Byte checked_slot, occupied;
     unsigned clip, previous;
     Byte has_clip, has_undo, undo_row, undo_col, drum, erasing;
 } Editor;

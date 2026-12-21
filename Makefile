@@ -1,6 +1,6 @@
 SDK ?= ../opus-sdk/plugin-kit
 FLAGS = -std=c11 -Wall -Wextra -Werror -Icore -Ibuild -I$(SDK)/sdk -I$(HXC)
-SOURCES = core/tracker.c core/editor.c core/screen.c plugin/probe.c desktop/test.c desktop/display.c
+SOURCES = core/tracker.c core/editor.c core/screen.c plugin/probe.c plugin/storage.c desktop/test.c desktop/display.c desktop/flash.c
 TOOL = python3 $(SDK)/plugin_tool.py
 
 .PHONY: test sanitize probe example
@@ -31,7 +31,7 @@ build/grid.h: plugin/grid.svg | build
 probe: build/grid.h
 	$(TOOL) svg plugin/grid.svg
 	mkdir -p build/icy.tracker
-	cp plugin/manifest.txt plugin/probe.c core/*.[ch] build/grid.h build/icy.tracker/
+	cp plugin/manifest.txt plugin/*.[ch] core/*.[ch] build/grid.h build/icy.tracker/
 	install -m644 $(HXC)/hxcmod.h $(HXC)/hxcmod.inc build/icy.tracker/
 	$(TOOL) build build/icy.tracker --out build/tracker.opmod
 	$(TOOL) show build/tracker.opmod

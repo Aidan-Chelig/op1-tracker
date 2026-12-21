@@ -16,6 +16,7 @@ void editor_init(Editor *e, const Pattern *seed, int drum)
 {
     e->play = -1;
     e->drum = drum;
+    e->slot = 1;
     e->cursor.step = 1;
     e->cursor.length = ROWS;
     for (int r = 0; r < ROWS; ++r)
@@ -39,6 +40,7 @@ static void change(Editor *e, unsigned value)
     e->undo_col = c;
     e->has_undo = 1;
     e->cells[r][c] = value;
+    ++e->revision;
 }
 
 static int clamp(int n, int low, int high)
@@ -49,7 +51,7 @@ static int clamp(int n, int low, int high)
 void enter_note(Editor *e, int midi)
 {
     volatile Cursor *s = &e->cursor;
-    if (!s->write || s->help || midi < 0 || midi > 127) return;
+    if (!s->write || s->bank || midi < 0 || midi > 127) return;
     anchor(e);
     Cell cell = read_cell(e, s->row, s->col);
     cell.pitch = midi + 1;
@@ -60,16 +62,21 @@ void enter_note(Editor *e, int midi)
 void turn(Editor *e, int encoder, int delta, int shift)
 {
     volatile Cursor *s = &e->cursor;
-    if (!delta || s->help) return;
+    if (!delta || s->bank) return;
     delta = clamp(delta, -255, 255);
     if (encoder == 3) {
-        s->step = clamp(s->step + delta, 0, 16);
+        int step = clamp(s->step + delta, 0, 16);
+        if (step == s->step) return;
+        s->step = step;
+        ++e->revision;
         return;
     }
     if (encoder == 0 && shift) {
         int length = clamp(s->length + delta, 1, ROWS);
+        if (length == s->length) return;
         if (s->row >= length) s->row = length - 1;
         s->length = length;
+        ++e->revision;
         return;
     }
     anchor(e);
@@ -118,9 +125,14 @@ void turn(Editor *e, int encoder, int delta, int shift)
 void action(Editor *e, enum Action key)
 {
     volatile Cursor *s = &e->cursor;
-    if (key == HELP) { s->help = !s->help; return; }
-    if (s->help && key != GRID && key != DETAIL && key != WRITE) return;
-    s->help = 0;
+    if (key == BANK) {
+        s->bank = !s->bank;
+        e->erasing = 0;
+        e->confirm = NONE;
+        e->result = READY;
+        return;
+    }
+    if (s->bank) return;
     if (key == GRID || key == DETAIL) {
         s->detail = key == DETAIL;
         return;

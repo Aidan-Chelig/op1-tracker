@@ -6,7 +6,7 @@ Tracker is a four-column sequencer for [Opus](https://github.com/LizardMan245/op
 
 **Requirements:** Original OP-1, firmware #246, Opus core 2.31 or later.
 
-**Patterns are session-only.** Record takes to Tape before restarting. Both Synth and Drum reload the demo pattern at startup.
+**Tracker 0.6.0** adds automatic session restore and eight pattern slots each for Synth and Drum. Press **T4** to open the [pattern bank](#save-and-load-patterns).
 
 ## Install or update
 
@@ -14,7 +14,7 @@ Start with `tracker.opmod` ([build from source](#build-from-source)). Back up yo
 
 1. Press **Shift + COM**, then **T3** to enter disk mode. Copy `tracker.opmod` into `mods/`, replacing any older copy. Eject the OP-1 and restart it. With developer mode enabled on core 2.53, wait for the automatic restart.
 2. Press **Synth + Drum + Tape + Mixer** together, then **T2**. Turn Blue to Tracker and check for `loaded`.
-3. Select a polyphonic synth and start at low volume. Press **Shift + Sequencer**, choose `tracker` in the Finger slot and enable it. Open the sequencer page to see the demo playing.
+3. Select a polyphonic synth and start at low volume. Press **Shift + Sequencer**, choose `tracker` in the Finger slot and enable it. The first time you open Tracker, you'll hear the demo.
 
 To uninstall, delete `mods/tracker.opmod` in disk mode, eject and restart. If startup fails, hold **Stop** while powering on to skip plugins. Check `logs/` for a crash report.
 
@@ -27,9 +27,27 @@ To uninstall, delete `mods/tracker.opmod` in disk mode, eject and restart. If st
 
 Orange marks the playhead, blue marks the cursor and red means WRITE is active. Green bars show velocity. A `+` marks an arpeggio. All four columns play the current instrument.
 
+## Save and load patterns
+
+Synth and Drum each have a **working copy** and **eight slots**. After two seconds without edits, Tracker saves the working copies to internal flash as the file system becomes available. On startup, you get the last saved notes, effects, loop length, entry step and playback mode. All 64 rows are saved, even those outside the loop.
+
+Press **T4** to open BANK. Select a slot with **Blue**. Check for `EMPTY` or `IN USE` before saving.
+
+| In BANK | Action |
+| --- | --- |
+| T1 twice | Save the working copy to the selected slot, replacing its contents. |
+| T2 twice | Replace the working copy with the selected pattern and rewind to row `00`. |
+| T3 | Save the working copy now, independently of the numbered slots. |
+| T4 | Cancel a pending confirmation and return to the editor. |
+| Orange | Change playback mode. |
+
+Save to a slot before loading another pattern if you want to keep both. After loading, you can edit freely and save a variation to a different slot. Autosave only updates the working copy.
+
+An orange dot beside BANK means edits are pending. **Wait for `WORKING COPY SAVED` before switching off.** If BANK turns red, check the error on T4 and retry with T3 after resolving it. `RECOVERED` means one of the two copies failed validation or could not be read. Tracker uses the newest valid copy. Flash persistence has been tested on a simulated file system and needs verification on the OP-1.
+
 ## Play from Tape
 
-On the Tracker page, tap **T4** to open Help. Turn **Orange** to select a mode in the top right. Tap **T4** again, then switch to Tape. Choose the mode separately for Synth and Drum. Changing modes exits WRITE and resets playback.
+On the Tracker page, tap **T4** to open BANK. Turn **Orange** to select a mode in the top right. Tap **T4** again, then switch to Tape. Choose a mode separately for Synth and Drum. Changing modes exits WRITE and resets playback.
 
 | Mode | Keyboard behaviour |
 | --- | --- |
@@ -48,11 +66,11 @@ Keyboard triggering from Tape has been tested with simulated player callbacks an
 | T1 | Show grid | Toggle playhead follow |
 | T2 | Edit a cell | Insert OFF to cut a held note in this column |
 | T3 | Toggle WRITE | |
-| T4 | Open or close Help | |
+| T4 | Open or close the pattern bank | |
 | Blue | Move between rows | Set loop length (1–64 rows) |
 | Green | Select a column or cell field | Select a column in cell view |
 | White | Edit pitch or the selected field | Adjust by an octave, 8 velocity units or 6 ticks |
-| Orange | Set entry step (0–16 rows). In Help, select playback mode. | |
+| Orange | Set entry step (0–16 rows). In BANK, select playback mode. | |
 | Lift / Drop | Cut / paste a cell. Press Drop again for another copy. | |
 | Split | Tap to clear a cell. Hold and turn Blue or Green to erase cells as you leave them. | Undo the last edit. Repeat to redo. |
 
@@ -81,7 +99,7 @@ nix develop -c make sanitize
 nix develop -c env TRACKER_RENDER=1 make test
 ```
 
-Open `build/grid.ppm`, `build/cell.ppm`, `build/help.ppm` and `build/drum.ppm` to inspect the simulated device screens.
+Open `build/grid.ppm`, `build/cell.ppm`, `build/bank.ppm` and `build/drum.ppm` to inspect the simulated device screens.
 
 Run `nix develop -c make preview` for a terminal editor. Enter a hexadecimal row, column (1–4), MIDI note, velocity, gate in ticks and an optional hexadecimal arpeggio byte. Use `-1` for an empty cell or `-2` for note off. Try:
 

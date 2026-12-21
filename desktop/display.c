@@ -121,7 +121,7 @@ static void test_edits(void)
     turn(&e, 3, -100, 0);
     enter_note(&e, 60);
     assert(e.cursor.row == 3);
-    action(&e, HELP);
+    action(&e, BANK);
     turn(&e, 0, 1, 0);
     enter_note(&e, 61);
     assert(e.cursor.row == 3 && read_cell(&e, 3, 3).pitch == 61);
@@ -226,7 +226,7 @@ void test_display(const struct opus_sequencer *seq)
     assert(seq->turn(page.where, 3, -4)); /* Show step zero for chord entry. */
     snapshot(seq, "build/cell.ppm", 376);
     tap(seq, 0x09);
-    snapshot(seq, "build/help.ppm", 400);
+    snapshot(seq, "build/bank.ppm", 400);
     seq->chosen(0, 0);
     page.where = 1;
     assert(seq->turn(page.where, 0, -16));

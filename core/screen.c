@@ -83,27 +83,49 @@ static void pitch(Panel p, int x, int y, Ink ink, Byte value, int drum)
     }
 }
 
-static void guide(Panel p)
+static int failed(enum Result status)
 {
-    static const char *const rows[][2] = {
-        {"T1 GRID / T2 CELL", "SHIFT T1 FOLLOW PLAYHEAD"},
-        {"T3  WRITE", "SHIFT T2 INSERT NOTE OFF"},
-        {"BLUE  ROW", "SHIFT LENGTH 1 TO 64 ROWS"},
-        {"GREEN  COL", "CELL FIELD / SHIFT COLUMN"},
-        {"WHITE  EDIT", "SHIFT COARSE"},
-        {"ORANGE  STEP", "ZERO HOLDS ROW FOR CHORDS"},
-        {"LIFT / DROP", "CUT / PASTE CELL"},
-        {"SPLIT  ERASE", "HOLD + MOVE / SHIFT UNDO"},
-        {"ORANGE IN HELP", "ALWAYS / ON HOLD / TOGGLE"}
+    return status == IO_ERROR || status == FULL || status == CORRUPT;
+}
+
+static void bank(Panel p, const Editor *e, Cursor s)
+{
+    static const char *const message[] = {
+        "", "SAVED", "LOADED", "EMPTY", "BAD DATA", "FILE ERROR", "DISK FULL", "RECOVERED"
     };
-    for (int i = 0; i < 9; ++i) {
-        int y = 23 + 12*i;
-        static const Ink colours[] = {WHITE, RED, BLUE, GREEN, WHITE, ORANGE, MID, MID, ORANGE};
-        text(p, 8, y, colours[i], rows[i][0]);
-        text(p, 121, y, WHITE, rows[i][1]);
+    text(p,8,24,BLUE,"SLOT");
+    for (int n = 1; n <= SLOTS; ++n) {
+        int x = 51 + 33*(n-1), selected = n == e->slot;
+        box(p,x,21,28,13,selected ? BLUE : RULE);
+        num(p,x+8,24,selected ? BLACK : WHITE,n,2,10);
     }
-    text(p, 8, 137, ORANGE, "T4  BACK");
-    text(p, 121, 137, MID, "SESSION ONLY / NO SAVE");
+    text(p,8,44,MID,"LENGTH"); num(p,60,44,WHITE,s.length,2,10);
+    text(p,100,44,MID,"STEP"); num(p,139,44,WHITE,s.step,2,10);
+    text(p,179,44,ORANGE,"PLAYBACK MODE");
+    box(p,4,58,312,1,RULE);
+    enum Result status = e->autosave;
+    const char *state = failed(status) ? message[status] : e->revision != e->saved ? "PENDING" :
+        status == EMPTY ? "DEMO" : status == RECOVERED ? "RECOVERED" : "SAVED";
+    text(p,8,68,MID,"WORKING COPY");
+    text(p,118,68,failed(status) ? RED : e->revision != e->saved ? ORANGE : GREEN,
+         e->job == SAVE_NOW ? "SAVING" : state);
+    text(p,8,85,MID,"SLOT"); num(p,46,85,BLUE,e->slot,2,10);
+    enum Result result = e->result;
+    const char *slot = e->checked_slot != e->slot ? "..." : e->occupied ? "IN USE" : "EMPTY";
+    if (result != READY) slot = message[result];
+    if (e->job == SAVE_SLOT || e->job == LOAD_SLOT) slot = "BUSY";
+    text(p,118,85,failed(result) ? RED : WHITE,slot);
+    enum Job confirm = e->confirm;
+    if (confirm) {
+        text(p,8,104,ORANGE,confirm == SAVE_SLOT ? "T1 AGAIN TO OVERWRITE SLOT" : "T2 AGAIN TO REPLACE WORKING COPY");
+        text(p,8,117,MID,"T4 CANCEL");
+    } else {
+        text(p,8,108,BLUE,"BLUE SLOT");
+        text(p,179,108,ORANGE,"ORANGE MODE");
+    }
+    box(p,4,133,312,1,RULE);
+    text(p,9,137,WHITE,"SAVE SLOT"); text(p,90,137,WHITE,"LOAD SLOT");
+    text(p,173,137,GREEN,"SAVE NOW"); text(p,268,137,MID,"BACK");
 }
 
 static void overview(Panel p, const Editor *e, Cursor s, int play)
@@ -199,14 +221,14 @@ void draw_editor(const Editor *e, Ink *frame, int width, unsigned bpm)
     text(p,145,6,MID,"BPM");
     if (play >= 0) { text(p,184,6,ORANGE,">"); num(p,195,6,ORANGE,play,2,16); }
     else text(p,181,6,DIM,"STOP");
-    text(p,222,6,GREEN,s.help ? "HELP" : s.detail ? "CELL" : "GRID");
-    int writing = s.write && !s.help;
-    box(p,263,4,53,11,writing ? RED : s.help ? ORANGE : RULE);
+    text(p,222,6,GREEN,s.bank ? "BANK" : s.detail ? "CELL" : "GRID");
+    int writing = s.write && !s.bank;
+    box(p,263,4,53,11,writing ? RED : s.bank ? ORANGE : RULE);
     static const char *const modes[] = {"ALWAYS", "ON HOLD", "TOGGLE"};
     int x = writing ? 273 : e->trigger == KEY_GATE ? 266 : 269;
-    text(p,x,6,writing || s.help ? BLACK : WHITE,writing ? "WRITE" : modes[e->trigger]);
+    text(p,x,6,writing || s.bank ? BLACK : WHITE,writing ? "WRITE" : modes[e->trigger]);
     box(p,4,17,312,1,RULE);
-    if (s.help) { guide(p); return; }
+    if (s.bank) { bank(p,e,s); return; }
     grid(p,e,s,play);
     overview(p,e,s,play);
     Cell c = read_cell(e,s.row,s.col);
@@ -222,5 +244,6 @@ void draw_editor(const Editor *e, Ink *frame, int width, unsigned bpm)
     text(p,28,137,s.detail ? MID : WHITE,"GRID");
     text(p,108,137,s.detail ? WHITE : MID,"CELL");
     text(p,185,137,s.write ? WHITE : MID,"WRITE");
-    text(p,268,137,MID,"HELP");
+    text(p,268,137,failed(e->autosave) ? RED : MID,"BANK");
+    if (e->revision != e->saved) box(p,301,139,4,4,failed(e->autosave) ? RED : ORANGE);
 }

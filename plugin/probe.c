@@ -2,6 +2,7 @@
 #include "op1fw.h"
 #include "editor.h"
 #include "grid.h"
+#include "storage.h"
 
 #ifdef __bfin__
 _Static_assert(sizeof(struct opus_os_vfn) == 8, "OS dispatch stride");
@@ -27,6 +28,8 @@ typedef struct {
     Byte keys[24], count;
     volatile unsigned request;
     unsigned applied;
+    volatile unsigned due;
+    unsigned attempted;
 } Instrument;
 
 static void output(void *ctx, int col, int midi, int velocity)
@@ -76,6 +79,7 @@ static void advance(void *obj, int pos)
 {
     Instrument *i = obj;
     (void)pos; /* wraps at 48, not an absolute position */
+    if (i->editor.replacing) return;
     unsigned request = i->request;
     if ((request ^ i->applied) & ~KEY_MASK) rewind_clock(i);
     i->applied = request;
@@ -97,6 +101,7 @@ static int down(void *obj, int key, int shift)
     Instrument *i = obj;
     (void)shift;
     if ((unsigned)key >= 24 || i->editor.trigger == FREE_RUN) return 0;
+    if (i->editor.replacing) return 1;
     unsigned target = key + 1;
     if (i->editor.trigger == KEY_HOLD) {
         if ((i->request & KEY_MASK) == target) rewind_to(i, SILENT);
@@ -113,6 +118,7 @@ static int down(void *obj, int key, int shift)
 static void up(void *obj, int key)
 {
     Instrument *i = obj;
+    if (i->editor.replacing) return;
     if (i->editor.trigger != KEY_GATE) return;
     for (int n = 0; n < i->count; ++n) {
         if (i->keys[n] != key) continue;
@@ -140,11 +146,77 @@ static void chosen(int mode, int on)
     else last_mode = mode;
 }
 
+static struct opl_self *plugin;
+
+/* Opus has one replaceable key timer per plugin. Publish only revisions
+ * that have been quiet for two seconds. Never do flash I/O on this thread. */
+static void quiet(void)
+{
+    for (int m = 0; m < 2; ++m)
+        instruments[m].due = instruments[m].editor.revision;
+}
+
+static void edited(Editor *e, unsigned before)
+{
+    if (before == e->revision) return;
+    e->autosave = READY;
+    opus_key_timer(plugin, 2000, quiet);
+}
+
+static enum Result restore(Instrument *i, int slot)
+{
+    Editor *e = &i->editor;
+    enum Result status = load_pattern(e, slot);
+    if (e->replacing) {
+        rewind_to(i, e->trigger == FREE_RUN ? 0 : SILENT);
+        if (slot) i->due = ++e->revision;
+        e->replacing = 0;
+    }
+    return status;
+}
+
+/* One operation per main pass. A failed autosave waits for another edit
+ * or explicit retry rather than hammering the flash every pass. */
+static void main_pass(void)
+{
+    for (int m = 0; m < 2; ++m) {
+        Instrument *i = &instruments[m];
+        Editor *e = &i->editor;
+        enum Job job = e->job;
+        unsigned rev = e->revision;
+        if (!job && (rev != i->due || rev == i->attempted)) continue;
+        if (!opus_bgfile_idle()) return;
+        if (job == LOAD_SLOT) {
+            e->result = restore(i, e->slot);
+        } else if (job == SAVE_SLOT) {
+            e->result = save_pattern(e, e->slot, rev);
+            e->checked_slot = 0;
+        } else {
+            i->attempted = rev;
+            enum Result status = save_pattern(e, 0, rev);
+            if (status == SAVED) e->saved = rev;
+            if (rev == e->revision) e->autosave = status;
+        }
+        if (job) e->job = NONE;
+        return;
+    }
+    /* Inspect only the selected slot, after pending writes. */
+    for (int m = 0; m < 2; ++m) {
+        Editor *e = &instruments[m].editor;
+        int slot = e->slot;
+        if (!e->cursor.bank || slot == e->checked_slot) continue;
+        if (!opus_bgfile_idle()) return;
+        e->occupied = slot_exists(m, slot);
+        e->checked_slot = slot;
+        return;
+    }
+}
 static void change_trigger(Instrument *i, int direction)
 {
     Editor *e = &i->editor;
     e->cursor.write = 0;
     e->trigger = (e->trigger + TRIGGERS + direction) % TRIGGERS;
+    ++e->revision;
     rewind_to(i, e->trigger == FREE_RUN ? 0 : SILENT);
 }
 static int raw_turn(int mode, int encoder, int delta)
@@ -156,10 +228,16 @@ static int raw_turn(int mode, int encoder, int delta)
     /* Only plain blue navigation uses the full raw count. */
     if (knob != 0 || shift) delta = (delta > 0) - (delta < 0);
     Instrument *i = &instruments[mode];
-    if (i->editor.cursor.help && knob == 3 && delta)
-        change_trigger(i, delta);
-    else
-        turn(&i->editor, knob, delta, shift);
+    Editor *e = &i->editor;
+    if (e->job || !delta) return 1;
+    unsigned before = e->revision;
+    if (e->cursor.bank) {
+        e->confirm = NONE;
+        e->result = READY;
+        if (knob == 3) change_trigger(i, delta);
+        if (knob == 0) e->slot = 1 + (e->slot - 1 + SLOTS + (delta > 0 ? 1 : -1)) % SLOTS;
+    } else turn(e, knob, delta, shift);
+    edited(e, before);
     return 1;
 }
 
@@ -183,31 +261,47 @@ static int page_key(struct opus_page *pg, int k, int pressed)
         int taken = (i->consumed & bit) != 0;
         i->consumed &= ~bit;
         if (!pressed) return taken;
-        if (!e->cursor.write || e->cursor.help) return 0;
+        if (!e->cursor.write || e->cursor.bank || e->job) return 0;
+        unsigned before = e->revision;
         int event[4];
         fw_make_midinote(event, index, 100);
         enter_note(e, e->drum ? index+53 : event[0]);
+        edited(e, before);
         i->consumed |= bit;
         return 1;
     }
+    if (e->job && k >= 0x06 && k <= 0x0c) return 1;
+    if (e->cursor.bank && k >= 0x06 && k <= 0x08) {
+        if (!pressed) return 1;
+        enum Job job = k == 0x06 ? SAVE_SLOT : k == 0x07 ? LOAD_SLOT : SAVE_NOW;
+        e->result = READY;
+        if (job == SAVE_NOW || e->confirm == job) {
+            e->confirm = NONE;
+            e->job = job;
+        } else e->confirm = job;
+        return 1;
+    }
+    unsigned before = e->revision;
     enum Action a;
     switch (k) {
     case 0x08:
         if (!fw_shift_held()) { a = WRITE; break; }
         if (pressed) change_trigger(i, 1);
+        edited(e, before);
         return 1;
     case 0x06: a = fw_shift_held() ? FOLLOW : GRID; break;
     case 0x07: a = fw_shift_held() ? INSERT_OFF : DETAIL; break;
-    case 0x09: a = HELP; break;
+    case 0x09: a = BANK; break;
     case 0x0a: a = CUT; break;
     case 0x0b: a = PASTE; break;
     case 0x0c:
         a = fw_shift_held() ? UNDO : CLEAR;
-        e->erasing = pressed && a == CLEAR && !e->cursor.help;
+        e->erasing = pressed && a == CLEAR && !e->cursor.bank;
         break;
     default: return 0;
     }
     if (pressed) action(e,a);
+    edited(e, before);
     return 1;
 }
 
@@ -249,8 +343,14 @@ static void frame_draw(unsigned short *frame)
 int opl_init(struct opl_self *self)
 {
     if (opus_art_text(self, "grid.svg", svg, sizeof svg - 1) < 0) return -1;
-    for (int m = 0; m < 2; ++m) editor_init(&instruments[m].editor, &phrase, m);
+    plugin = self;
+    for (int m = 0; m < 2; ++m) {
+        Instrument *i = &instruments[m];
+        editor_init(&i->editor, &phrase, m);
+        i->editor.autosave = restore(i, 0);
+    }
     if (opus_seq_register(self, &seq) < 0) return -1;
+    opus_on_main_pass(self, main_pass);
     opus_on_frame_begin(self, frame_begin);
     opus_on_frame(self, frame_draw);
     return 0;

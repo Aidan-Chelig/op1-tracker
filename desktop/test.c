@@ -208,11 +208,13 @@ static void test_probe(void)
 }
 
 void test_display(const struct opus_sequencer *seq);
+void test_flash(const struct opus_sequencer *seq);
 int main(void)
 {
     test_core();
     test_probe();
     test_display(registered);
+    test_flash(registered);
     assert(attacks == releases);
     printf("ok: %d attacks, %d releases, pattern %zu bytes\n", attacks, releases, sizeof(Pattern));
 }

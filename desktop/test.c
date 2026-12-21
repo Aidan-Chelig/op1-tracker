@@ -90,6 +90,25 @@ static void test_probe(void)
         halt(obj);
         assert(attacks == releases);
 
+        /* One blue and one green count: edit row 01, column 2. */
+        assert(registered->turn(m, 0, 1));
+        assert(registered->turn(m, 1, 1));
+        for (int i = 0; i < 4; ++i) assert(registered->turn(m, 2, 1));
+        assert(registered->turn(m, 1, -1));
+        assert(registered->turn(m, 2, 4));
+        assert(registered->turn(m, 2, 4));
+        for (int t = 0; t <= 24; ++t) step(obj, t);
+        int root = m ? 53 : 60;
+        assert(held[root] && held[root + 1]);
+        halt(obj);
+        struct opus_page page = {.where = m};
+        assert(registered->page_key(&page, 0x0c, 1));
+        assert(registered->page_key(&page, 0x0c, 0));
+        assert(registered->turn(m, 1, 1));
+        assert(registered->page_key(&page, 0x0c, 1));
+        assert(registered->page_key(&page, 0x0c, 0));
+        assert(registered->turn(m, 1, -1));
+        assert(registered->turn(m, 0, -1));
         /* Simulate one four-bar loop and the first tick after wrap. */
         int before = attacks;
         for (int t = 0; t <= 16 * 96; ++t) {
@@ -100,7 +119,7 @@ static void test_probe(void)
                 /* Erasing the playing row must not truncate the effect. */
                 if (!offset) {
                     struct opus_page pg = {.where = m};
-                    assert(registered->page_turn(&pg, 0, 16));
+                    assert(registered->turn(m, 0, 16));
                     assert(registered->page_key(&pg, 0x0c, 1));
                     assert(registered->page_key(&pg, 0x0c, 0));
                 }

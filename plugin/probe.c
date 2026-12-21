@@ -89,11 +89,21 @@ static void chosen(int mode, int on)
     else if ((unsigned)mode < 2) last_mode = mode;
 }
 
-static int page_turn(struct opus_page *pg, int encoder, int detents)
+/* page_turn rounds four raw counts into one step. Use the sequencer's
+ * raw callback for immediate navigation, keeping fine control for edits. */
+static int raw_turn(int mode, int encoder, int delta)
 {
-    if ((unsigned)pg->where > 1 || (unsigned)encoder > 7) return 0;
-    last_mode = pg->where;
-    turn(&instruments[pg->where].editor, encoder & 3, detents, encoder >= 4 || fw_shift_held());
+    static int remainder[2][2];
+    if ((unsigned)mode > 1 || (unsigned)encoder > 7) return 0;
+    last_mode = mode;
+    int knob = encoder & 3;
+    if (knob >= 2) {
+        int *pending = &remainder[mode][knob - 2];
+        int count = *pending + (delta < -1024 ? -1024 : delta > 1024 ? 1024 : delta);
+        delta = count / 4;
+        *pending = count % 4;
+    }
+    turn(&instruments[mode].editor, knob, delta, encoder >= 4 || fw_shift_held());
     return 1;
 }
 
@@ -156,7 +166,7 @@ static const struct opus_sequencer seq = {
     .player = player, .midi_start = restart, .chosen = chosen,
     .svg = "/yaffs2/mod/icy.tracker/grid.svg",
     .screen_init = screen_init, .screen_draw = screen_draw,
-    .page_key = page_key, .page_turn = page_turn
+    .page_key = page_key, .turn = raw_turn
 };
 
 static void frame_draw(unsigned short *frame)

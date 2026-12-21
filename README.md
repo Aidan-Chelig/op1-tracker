@@ -1,6 +1,6 @@
 # Tracker for the original OP-1
 
-Native Opus 2 sequencer for firmware #246, core 2.31 or later. Playback was confirmed on an original OP-1 with 0.2.0. After a black screen on 0.3.0, version 0.3.1 draws the grid in the frame callback. Hardware confirmation pending.
+Native Opus 2 sequencer for firmware #246, core 2.31 or later. Playback and the 0.3.1 frame renderer have been confirmed on an original OP-1.
 
 If the grid is missing, report whether you see four coloured bars (the base document) or a completely black screen, along with your Opus core version.
 
@@ -14,8 +14,8 @@ Synth and Drum each start with a separate copy of the demo. **Session only:** re
 | T2 | Cell detail for one column | Insert OFF to cut a held note in that column |
 | T3 | Toggle KEYS / WRITE | |
 | T4 | Open or close help | |
-| Blue | Move one row, wrapping at either end | Move four rows |
-| Green | Select column in grid or field in detail | Select column in detail |
+| Blue | Move one row per notch, wrapping at either end | Move four rows |
+| Green | Move one column or detail field per notch | Select column in detail |
 | White | Edit pitch or selected field | Octave, 8 velocity units or 6 gate ticks |
 | Orange | Set keyboard entry step, 0 to 16 rows | |
 | Lift / Drop | Copy / paste one cell | |

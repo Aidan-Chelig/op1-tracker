@@ -115,7 +115,7 @@ void test_display(const struct opus_sequencer *seq)
     page.kind = OPUS_PAGE_SEQ;
     page.module = seq;
     /* test_probe erased row 10 (hex) in both instruments. */
-    assert(seq->page_turn(&page, 0, -16));
+    assert(seq->turn(page.where, 0, -16));
     assert(!seq->page_key(&page, 0x0d, 1));
     tap(seq, 0x08);
     assert(!seq->page_key(&page, 0x0d, 0));
@@ -129,19 +129,19 @@ void test_display(const struct opus_sequencer *seq)
     tap(seq, 0x08);
     for (int n = 0; n < 4; ++n) {
         tap(seq, 0x0d);
-        assert(seq->page_turn(&page, 0, -1));
-        assert(seq->page_turn(&page, 2, n * 2));
-        assert(seq->page_turn(&page, 0, 1));
+        assert(seq->turn(page.where, 0, -1));
+        assert(seq->turn(page.where, 2, n * 8));
+        assert(seq->turn(page.where, 0, 1));
     }
     shift = 1;
     tap(seq, 0x07);
     shift = 0;
-    assert(seq->page_turn(&page, 0, -2));
+    assert(seq->turn(page.where, 0, -2));
     tap(seq, 0x07);
-    assert(seq->page_turn(&page, 1, 3));
-    assert(seq->page_turn(&page, 2, 4));
-    assert(seq->page_turn(&page, 1, 1));
-    assert(seq->page_turn(&page, 2, 7));
+    assert(seq->turn(page.where, 1, 3));
+    assert(seq->turn(page.where, 2, 4 * 4));
+    assert(seq->turn(page.where, 1, 1));
+    assert(seq->turn(page.where, 2, 7 * 4));
     tap(seq, 0x06);
     snapshot(seq, "build/grid.ppm", 320);
     /* No page info and no Tracker draw on the next frame: leave it alone. */
@@ -156,6 +156,6 @@ void test_display(const struct opus_sequencer *seq)
     snapshot(seq, "build/help.ppm", 400);
     seq->chosen(0, 0);
     page.where = 1;
-    assert(seq->page_turn(&page, 0, -16));
+    assert(seq->turn(page.where, 0, -16));
     snapshot(seq, "build/drum.ppm", 376);
 }

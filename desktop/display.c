@@ -21,10 +21,12 @@ int fw_shift_held(void) { return shift; }
 void cycle_trigger(const struct opus_sequencer *seq, int mode)
 {
     struct opus_page pg = {.where = mode};
-    shift = 1;
-    assert(seq->page_key(&pg, 0x08, 1));
-    assert(seq->page_key(&pg, 0x08, 0));
-    shift = 0;
+    assert(!shift);
+    assert(seq->page_key(&pg, 0x09, 1));
+    assert(seq->page_key(&pg, 0x09, 0));
+    assert(seq->turn(mode, 3, 4)); /* One mode per turn, even with a large delta. */
+    assert(seq->page_key(&pg, 0x09, 1));
+    assert(seq->page_key(&pg, 0x09, 0));
 }
 int fw_key_to_index(int key) { assert(key == 0x0d); return 0; }
 static int page_known;

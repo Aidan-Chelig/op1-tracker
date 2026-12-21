@@ -94,11 +94,11 @@ static void guide(Panel p)
         {"ORANGE  STEP", "ZERO HOLDS ROW FOR CHORDS"},
         {"LIFT / DROP", "CUT / PASTE CELL"},
         {"SPLIT  ERASE", "HOLD + MOVE / SHIFT UNDO"},
-        {"SHIFT T3", "FREE / GATE / HOLD"}
+        {"ORANGE IN HELP", "FREE / GATE / HOLD"}
     };
     for (int i = 0; i < 9; ++i) {
         int y = 23 + 12*i;
-        static const Ink colours[] = {WHITE, RED, BLUE, GREEN, WHITE, ORANGE, MID, MID, MID};
+        static const Ink colours[] = {WHITE, RED, BLUE, GREEN, WHITE, ORANGE, MID, MID, ORANGE};
         text(p, 8, y, colours[i], rows[i][0]);
         text(p, 121, y, WHITE, rows[i][1]);
     }
@@ -200,9 +200,10 @@ void draw_editor(const Editor *e, Ink *frame, int width, unsigned bpm)
     if (play >= 0) { text(p,184,6,ORANGE,">"); num(p,195,6,ORANGE,play,2,16); }
     else text(p,181,6,DIM,"STOP");
     text(p,222,6,GREEN,s.help ? "HELP" : s.detail ? "CELL" : "GRID");
-    box(p,263,4,53,11,s.write ? RED : RULE);
+    int writing = s.write && !s.help;
+    box(p,263,4,53,11,writing ? RED : s.help ? ORANGE : RULE);
     static const char *const modes[] = {"FREE", "GATE", "HOLD"};
-    text(p,275,6,s.write ? BLACK : WHITE,s.write ? "WRITE" : modes[e->trigger]);
+    text(p,275,6,writing || s.help ? BLACK : WHITE,writing ? "WRITE" : modes[e->trigger]);
     box(p,4,17,312,1,RULE);
     if (s.help) { guide(p); return; }
     grid(p,e,s,play);

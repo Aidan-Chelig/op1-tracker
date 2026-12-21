@@ -140,6 +140,13 @@ static void chosen(int mode, int on)
     else last_mode = mode;
 }
 
+static void change_trigger(Instrument *i, int direction)
+{
+    Editor *e = &i->editor;
+    e->cursor.write = 0;
+    e->trigger = (e->trigger + TRIGGERS + direction) % TRIGGERS;
+    rewind_to(i, e->trigger == FREE_RUN ? 0 : SILENT);
+}
 static int raw_turn(int mode, int encoder, int delta)
 {
     if ((unsigned)mode > 1 || (unsigned)encoder > 7) return 0;
@@ -148,7 +155,11 @@ static int raw_turn(int mode, int encoder, int delta)
     int shift = encoder >= 4 || fw_shift_held();
     /* Only plain blue navigation uses the full raw count. */
     if (knob != 0 || shift) delta = (delta > 0) - (delta < 0);
-    turn(&instruments[mode].editor, knob, delta, shift);
+    Instrument *i = &instruments[mode];
+    if (i->editor.cursor.help && knob == 3 && delta)
+        change_trigger(i, delta);
+    else
+        turn(&i->editor, knob, delta, shift);
     return 1;
 }
 
@@ -183,11 +194,7 @@ static int page_key(struct opus_page *pg, int k, int pressed)
     switch (k) {
     case 0x08:
         if (!fw_shift_held()) { a = WRITE; break; }
-        if (pressed) {
-            e->cursor.write = 0;
-            e->trigger = (e->trigger + 1) % TRIGGERS;
-            rewind_to(i, e->trigger == FREE_RUN ? 0 : SILENT);
-        }
+        if (pressed) change_trigger(i, 1);
         return 1;
     case 0x06: a = fw_shift_held() ? FOLLOW : GRID; break;
     case 0x07: a = fw_shift_held() ? INSERT_OFF : DETAIL; break;

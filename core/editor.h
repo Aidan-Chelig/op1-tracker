@@ -4,6 +4,7 @@
 
 enum Field { NOTE, VELOCITY, GATE, ARP_X, ARP_Y, FIELDS };
 enum Action { GRID, DETAIL, WRITE, HELP, CUT, PASTE, CLEAR, UNDO, FOLLOW, INSERT_OFF };
+enum Trigger { FREE_RUN, KEY_GATE, KEY_HOLD, TRIGGERS };
 
 typedef struct {
     Byte row, col, field, step, detail, write, follow, help;
@@ -16,6 +17,7 @@ typedef struct {
     volatile unsigned cells[ROWS][COLS];
     volatile Cursor cursor;
     volatile int play; /* -1 stopped */
+    volatile enum Trigger trigger;
     unsigned clip, previous;
     Byte has_clip, has_undo, undo_row, undo_col, drum, erasing;
 } Editor;

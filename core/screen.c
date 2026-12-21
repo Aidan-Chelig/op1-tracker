@@ -87,14 +87,14 @@ static void guide(Panel p)
 {
     static const char *const rows[][2] = {
         {"T1 GRID / T2 CELL", "SHIFT T1 FOLLOW PLAYHEAD"},
-        {"T3  WRITE", "KEYS ENTER / PLAY WHEN OFF"},
+        {"T3  WRITE", "SHIFT T2 INSERT NOTE OFF"},
         {"BLUE  ROW", "SHIFT LENGTH 1 TO 64 ROWS"},
         {"GREEN  COL", "CELL FIELD / SHIFT COLUMN"},
         {"WHITE  EDIT", "SHIFT COARSE"},
         {"ORANGE  STEP", "ZERO HOLDS ROW FOR CHORDS"},
         {"LIFT / DROP", "CUT / PASTE CELL"},
         {"SPLIT  ERASE", "HOLD + MOVE / SHIFT UNDO"},
-        {"SHIFT T2", "INSERT NOTE OFF"}
+        {"SHIFT T3", "FREE / GATE / HOLD"}
     };
     for (int i = 0; i < 9; ++i) {
         int y = 23 + 12*i;
@@ -201,7 +201,8 @@ void draw_editor(const Editor *e, Ink *frame, int width, unsigned bpm)
     else text(p,181,6,DIM,"STOP");
     text(p,222,6,GREEN,s.help ? "HELP" : s.detail ? "CELL" : "GRID");
     box(p,263,4,53,11,s.write ? RED : RULE);
-    text(p,275,6,s.write ? BLACK : WHITE,s.write ? "WRITE" : "KEYS");
+    static const char *const modes[] = {"FREE", "GATE", "HOLD"};
+    text(p,275,6,s.write ? BLACK : WHITE,s.write ? "WRITE" : modes[e->trigger]);
     box(p,4,17,312,1,RULE);
     if (s.help) { guide(p); return; }
     grid(p,e,s,play);

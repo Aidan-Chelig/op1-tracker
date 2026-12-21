@@ -13,6 +13,7 @@ typedef struct { Cell cells[ROWS][COLS]; } Pattern;
 typedef struct {
     Byte row, phase;
     Byte held[COLS], remaining[COLS];
+    int transpose; /* semitones applied before voice ownership checks */
     modcontext mod;
 } Player;
 

@@ -18,6 +18,14 @@ int opus_art_text(struct opl_self *self, const char *name, const char *svg, unsi
 }
 void fw_screen_draw(void *screen) { (void)screen; }
 int fw_shift_held(void) { return shift; }
+void cycle_trigger(const struct opus_sequencer *seq, int mode)
+{
+    struct opus_page pg = {.where = mode};
+    shift = 1;
+    assert(seq->page_key(&pg, 0x08, 1));
+    assert(seq->page_key(&pg, 0x08, 0));
+    shift = 0;
+}
 int fw_key_to_index(int key) { assert(key == 0x0d); return 0; }
 static int page_known;
 int opus_page_now(struct opus_page *out) { *out = page; return page_known; }
@@ -220,5 +228,6 @@ void test_display(const struct opus_sequencer *seq)
     seq->chosen(0, 0);
     page.where = 1;
     assert(seq->turn(page.where, 0, -16));
+    cycle_trigger(seq, 1);
     snapshot(seq, "build/drum.ppm", 376);
 }

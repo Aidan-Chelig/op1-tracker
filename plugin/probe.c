@@ -24,6 +24,9 @@ typedef struct {
     Editor editor;
     Cell row[COLS];
     unsigned consumed;
+    Byte keys[24], count;
+    volatile unsigned request;
+    unsigned applied;
 } Instrument;
 
 static void output(void *ctx, int col, int midi, int velocity)
@@ -48,16 +51,37 @@ static void output(void *ctx, int col, int midi, int velocity)
     fw_vc_note_on(event, 0);
 }
 
-static void reset(void *obj)
+/* Publish key + 1 and a rewind generation together. A release and new
+ * attack between ticks must still restart the pattern, even on the same C. */
+enum { LOWER_C = 7, SILENT = 25, KEY_MASK = 31 };
+static void rewind_to(Instrument *i, unsigned target)
+{
+    i->count = 0;
+    i->request = ((i->request & ~KEY_MASK) + KEY_MASK + 1) | target;
+}
+
+static void rewind_clock(void *obj)
 {
     Instrument *i = obj;
     stop(&i->clock, output, i);
     i->editor.play = -1;
 }
+static void reset(void *obj)
+{
+    Instrument *i = obj;
+    rewind_to(i, i->editor.trigger == FREE_RUN ? 0 : SILENT);
+    rewind_clock(i);
+}
 static void advance(void *obj, int pos)
 {
     Instrument *i = obj;
     (void)pos; /* wraps at 48, not an absolute position */
+    unsigned request = i->request;
+    if ((request ^ i->applied) & ~KEY_MASK) rewind_clock(i);
+    i->applied = request;
+    int target = request & KEY_MASK;
+    if (target == SILENT) return;
+    i->clock.transpose = target && !i->editor.drum ? target - 1 - LOWER_C : 0;
     /* Latch once so edits cannot change a running arpeggio. */
     if (!i->clock.phase) {
         if (i->clock.row >= i->editor.cursor.length) i->clock.row = 0;
@@ -68,12 +92,36 @@ static void advance(void *obj, int pos)
     tick_row(&i->clock, i->row, output, i);
 }
 static int idle(void *i) { (void)i; return 0; }
-static int down(void *i, int key, int shift)
+static int down(void *obj, int key, int shift)
 {
-    (void)i; (void)key; (void)shift;
-    return 0;
+    Instrument *i = obj;
+    (void)shift;
+    if ((unsigned)key >= 24 || i->editor.trigger == FREE_RUN) return 0;
+    unsigned target = key + 1;
+    if (i->editor.trigger == KEY_HOLD) {
+        if ((i->request & KEY_MASK) == target) rewind_to(i, SILENT);
+        else i->request = (i->request & ~KEY_MASK) | target;
+    } else {
+        for (int n = 0; n < i->count; ++n)
+            if (i->keys[n] == key) return 1;
+        i->keys[i->count++] = key;
+        i->request = (i->request & ~KEY_MASK) | target;
+    }
+    return 1;
 }
-static void up(void *i, int key) { (void)i; (void)key; }
+
+static void up(void *obj, int key)
+{
+    Instrument *i = obj;
+    if (i->editor.trigger != KEY_GATE) return;
+    for (int n = 0; n < i->count; ++n) {
+        if (i->keys[n] != key) continue;
+        while (++n < i->count) i->keys[n-1] = i->keys[n];
+        if (!--i->count) rewind_to(i, SILENT);
+        else i->request = (i->request & ~KEY_MASK) | (i->keys[i->count-1] + 1);
+        return;
+    }
+}
 
 /* Function pointers are at entry + 4 on Blackfin. */
 static const struct opus_os_vfn methods[] = {
@@ -82,13 +130,13 @@ static const struct opus_os_vfn methods[] = {
 };
 static Instrument instruments[2] = {{.methods = methods}, {.methods = methods}};
 static void *player(int mode) { return &instruments[mode]; }
-static void restart(int mode) { reset(player(mode)); }
+static void restart(int mode) { rewind_clock(player(mode)); }
 static volatile int last_mode;
 static void chosen(int mode, int on)
 {
     if ((unsigned)mode > 1) return;
     instruments[mode].editor.erasing = 0;
-    if (!on) restart(mode);
+    if (!on) reset(player(mode));
     else last_mode = mode;
 }
 
@@ -133,9 +181,16 @@ static int page_key(struct opus_page *pg, int k, int pressed)
     }
     enum Action a;
     switch (k) {
+    case 0x08:
+        if (!fw_shift_held()) { a = WRITE; break; }
+        if (pressed) {
+            e->cursor.write = 0;
+            e->trigger = (e->trigger + 1) % TRIGGERS;
+            rewind_to(i, e->trigger == FREE_RUN ? 0 : SILENT);
+        }
+        return 1;
     case 0x06: a = fw_shift_held() ? FOLLOW : GRID; break;
     case 0x07: a = fw_shift_held() ? INSERT_OFF : DETAIL; break;
-    case 0x08: a = WRITE; break;
     case 0x09: a = HELP; break;
     case 0x0a: a = CUT; break;
     case 0x0b: a = PASTE; break;

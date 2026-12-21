@@ -68,6 +68,58 @@ void fw_vc_note_off(void *ev)
     record(NULL, 0, e[0], 0);
 }
 
+void cycle_trigger(const struct opus_sequencer *seq, int mode);
+/* Only the mode switch uses the page. Play using OS player callbacks. */
+static void test_triggers(int mode)
+{
+    void *obj = registered->player(mode);
+    const struct opus_os_vfn *vt = *(const struct opus_os_vfn **)obj;
+    int (*press)(void *, int, int) = vt[2].fn;
+    void (*release)(void *, int) = vt[3].fn;
+    void (*step)(void *, int) = vt[5].fn;
+    void (*halt)(void *) = vt[7].fn;
+    assert(!press(obj, 7, 0));
+    cycle_trigger(registered, mode);
+    step(obj, 0);
+    assert(attacks == releases);
+    assert(press(obj, 7, 0));
+    step(obj, 1);
+    assert(held[60] && held[64] && held[67]);
+    assert(press(obj, 9, 0));
+    for (int t = 1; t <= 24; ++t) step(obj, t);
+    assert(held[mode ? 60 : 62] && held[mode ? 67 : 69]);
+    release(obj, 9);
+    for (int t = 1; t <= 24; ++t) step(obj, t);
+    assert(held[60]);
+    release(obj, 7);
+    assert(press(obj, 0, 0)); /* Re-trigger between ticks. */
+    step(obj, 2);
+    assert(held[mode ? 60 : 53]);
+    release(obj, 0);
+    step(obj, 3);
+    assert(attacks == releases);
+
+    cycle_trigger(registered, mode);
+    assert(press(obj, 19, 0));
+    release(obj, 19);
+    step(obj, 4);
+    assert(held[mode ? 60 : 72]);
+    assert(press(obj, 7, 0));
+    release(obj, 7);
+    for (int t = 1; t <= 24; ++t) step(obj, t);
+    assert(held[60]);
+    assert(press(obj, 7, 0));
+    release(obj, 7);
+    step(obj, 5);
+    assert(attacks == releases);
+    assert(press(obj, 7, 0));
+    step(obj, 6);
+    assert(held[60]);
+    halt(obj);
+    step(obj, 7);
+    assert(attacks == releases);
+    cycle_trigger(registered, mode);
+}
 static void test_probe(void)
 {
     assert(opl_init(NULL) == 0 && registered);
@@ -103,6 +155,7 @@ static void test_probe(void)
         step(obj, 24);
         assert(held[60] && held[64] && held[67]);
         halt(obj);
+        test_triggers(m); /* one-row loop */
         for (int i = 0; i < 63; ++i) assert(registered->turn(m, 4, 1024));
         /* One blue and one green count: edit row 01, column 2. */
         assert(registered->turn(m, 0, 1));

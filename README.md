@@ -4,6 +4,16 @@ Native Opus 2 sequencer for firmware #246, core 2.31 or later. Playback and the 
 
 If the grid is missing, report whether you see four coloured bars (the base document) or a completely black screen, along with your Opus core version.
 
+## Play from Tape
+
+Enable Tracker, press Shift + T3 on its page to choose a mode, then switch to Tape. Use the musical keys to control the pattern independently of tape recording. Choose a mode separately for Synth and Drum.
+
+- **FREE** (default): loop continuously and play the keyboard normally.
+- **GATE**: hold a key to loop from row 00. Overlap keys to change pitch without restarting. Release the newest key to return to the previous one, or release all keys to stop.
+- **HOLD**: tap a key to start from row 00. Tap another key to change pitch in time, or tap the current key again to stop.
+
+In GATE and HOLD, use the lower physical C for the written synth pitches, D for +2 semitones and the upper C for +12. The trigger interval follows physical keys, independent of the octave buttons. New notes and arpeggio steps use the interval. Drum pads keep their assignments. Changing modes exits WRITE and resets playback.
+
 ## Edit a pattern
 
 Synth and Drum each start with a separate copy of the demo. **Session only:** restarting reloads the demo. Each pattern has four columns on the current instrument and defaults to 64 sixteenth-note rows (hex 00 to 3F). Orange marks playback, blue marks the cursor, and red means keyboard entry is armed. A green bar shows velocity and a plus marks an arpeggio.
@@ -14,7 +24,7 @@ Hold Shift and turn blue to set the loop length for the current instrument. Read
 | --- | --- | --- |
 | T1 | Four-column grid | Toggle playhead follow |
 | T2 | Cell detail for one column | Insert OFF to cut a held note in that column |
-| T3 | Toggle KEYS / WRITE | |
+| T3 | Toggle keyboard entry (WRITE) on this page | Cycle FREE / GATE / HOLD |
 | T4 | Open or close help | |
 | Blue | Move one row per notch, wrapping at either end | Set loop length, 1 to 64 rows |
 | Green | Move one column or detail field per notch | Select column in detail |
@@ -23,7 +33,7 @@ Hold Shift and turn blue to set the loop length for the current instrument. Read
 | Lift / Drop | Cut / paste one cell. Press Drop again to paste another copy. | |
 | Split | Tap to clear. Hold and turn blue or green to erase each cell you leave. | Undo last change, repeat to redo |
 
-Try row 04 in a free column. Press T3, play four notes, then press T3 again. Listen on the next pass. For chords set step to 0 and turn green between notes. In KEYS, play normally. White edits in either mode and creates C4 (drum P01) in an empty cell. Moving or editing anchors the cursor and exits follow. Use the usual tape transport and octave keys.
+Try row 04 in a free column. Press T3, play four notes, then press T3 again. Listen on the next pass. For chords set step to 0 and turn green between notes. White edits in either mode and creates C4 (drum P01) in an empty cell. Moving or editing anchors the cursor and exits follow. Use the usual tape transport and octave keys.
 
 In T2 select NOTE, velocity (1 to 127), gate (1 to 255 ticks, 24 per row) or arpeggio offsets X and Y (hex 0 to F). Try X=4 and Y=7 with gate 24. Set both to zero to disable the effect. Drum pads span P01 to P24. Arpeggio steps beyond that range are silent.
 

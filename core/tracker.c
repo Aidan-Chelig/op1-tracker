@@ -16,7 +16,7 @@ static int mod_pitch(Player *p, int col, const Cell *cell)
         workeffect(&p->mod, 0, ch);
     }
     int shifted = getnote(&p->mod, ch->period - ch->decalperiod, 0);
-    int pitch = midi + shifted - index;
+    int pitch = midi + shifted - index + p->transpose;
     return pitch >= 0 && pitch <= 127 ? pitch + 1 : 0;
 }
 

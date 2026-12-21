@@ -90,6 +90,20 @@ static void test_probe(void)
         halt(obj);
         assert(attacks == releases);
 
+        /* A three-row loop, then shorten while row 01 is sounding. */
+        assert(registered->turn(m, 4, -61));
+        for (int t = 0; t < 72; ++t) step(obj, t % 48);
+        assert(attacks == releases);
+        step(obj, 24);
+        assert(held[60] && held[64] && held[67]);
+        for (int t = 1; t <= 26; ++t) step(obj, (24+t) % 48);
+        assert(registered->turn(m, 4, -2));
+        for (int t = 27; t < 48; ++t) step(obj, t-24);
+        assert(attacks == releases);
+        step(obj, 24);
+        assert(held[60] && held[64] && held[67]);
+        halt(obj);
+        assert(registered->turn(m, 4, 63));
         /* One blue and one green count: edit row 01, column 2. */
         assert(registered->turn(m, 0, 1));
         assert(registered->turn(m, 1, 1));

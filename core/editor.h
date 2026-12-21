@@ -7,6 +7,7 @@ enum Action { GRID, DETAIL, WRITE, HELP, COPY, PASTE, CLEAR, UNDO, FOLLOW, INSER
 
 typedef struct {
     Byte row, col, field, step, detail, write, follow, help;
+    Byte length; /* active rows, 1..ROWS */
 } Cursor;
 
 typedef struct {

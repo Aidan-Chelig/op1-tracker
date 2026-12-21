@@ -88,7 +88,7 @@ static void guide(Panel p)
     static const char *const rows[][2] = {
         {"T1 GRID / T2 CELL", "SHIFT T1 FOLLOW PLAYHEAD"},
         {"T3  WRITE", "KEYS ENTER / PLAY WHEN OFF"},
-        {"BLUE  ROW", "SHIFT JUMP 4"},
+        {"BLUE  ROW", "SHIFT LENGTH 1 TO 64 ROWS"},
         {"GREEN  COL", "CELL FIELD / SHIFT COLUMN"},
         {"WHITE  EDIT", "SHIFT COARSE"},
         {"ORANGE  STEP", "ZERO HOLDS ROW FOR CHORDS"},
@@ -108,9 +108,10 @@ static void guide(Panel p)
 
 static void overview(Panel p, const Editor *e, Cursor s, int play)
 {
-    text(p, 259, 20, MID, "P00");
-    num(p, 294, 20, BLUE, s.row, 2, 16);
-    for (int r = 0; r < ROWS; ++r) {
+    text(p, 259, 20, MID, "LEN");
+    num(p, 294, 20, BLUE, s.length, 2, 10);
+    box(p, 258, 33+s.length, 49, 1, BLUE);
+    for (int r = 0; r < s.length; ++r) {
         int y = 33+r;
         if (!(r % 16)) box(p, 258, y, 49, 1, RULE);
         for (int c = 0; c < COLS; ++c) {
@@ -126,7 +127,9 @@ static void overview(Panel p, const Editor *e, Cursor s, int play)
 
 static void grid(Panel p, const Editor *e, Cursor s, int play)
 {
-    const int left = s.row < 4 ? 0 : s.row > 59 ? 55 : s.row-4;
+    int left = s.row - 4;
+    if (left > s.length - 9) left = s.length - 9;
+    if (left < 0) left = 0;
     static const char *const labels[] = {"NOTE", "VEL", "GATE", "X", "Y"};
     static const int offsets[] = {34, 84, 137, 190, 217, 245};
     text(p, 7, 20, BLUE, "ROW");
@@ -139,7 +142,7 @@ static void grid(Panel p, const Editor *e, Cursor s, int play)
             text(p, 48+53*c, 20, c == s.col ? GREEN : MID, title);
         }
     }
-    for (int i=0; i<9; ++i) {
+    for (int i=0; i<9 && left+i < s.length; ++i) {
         int r = left+i, y = 31+10*i;
         int selected = r == s.row;
         if (selected || !(r%4)) box(p, 4, y, 241, 10, selected ? RULE : STRIPE);
@@ -182,6 +185,8 @@ void draw_editor(const Editor *e, Ink *frame, int width, unsigned bpm)
     Panel p = {frame,width};
     Cursor s = e->cursor;
     int play = e->play;
+    if (s.row >= s.length) s.row = s.length - 1;
+    if (play >= s.length) play = 0;
     if (s.follow && play >= 0) s.row = play;
     box(p,0,2,320,145,BLACK);
     for (int i=0; i<3; ++i) box(p,6+i*4,10-2*i,2,4+2*i,GREEN);

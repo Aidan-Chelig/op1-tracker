@@ -17,6 +17,7 @@ void editor_init(Editor *e, const Pattern *seed, int drum)
     e->play = -1;
     e->drum = drum;
     e->cursor.step = 1;
+    e->cursor.length = ROWS;
     for (int r = 0; r < ROWS; ++r)
         for (int c = 0; c < COLS; ++c)
             e->cells[r][c] = pack(seed->cells[r][c]);
@@ -25,7 +26,7 @@ void editor_init(Editor *e, const Pattern *seed, int drum)
 static void anchor(Editor *e)
 {
     int play = e->play;
-    if (e->cursor.follow && play >= 0) e->cursor.row = play;
+    if (e->cursor.follow && play >= 0) e->cursor.row = play < e->cursor.length ? play : 0;
     e->cursor.follow = 0;
 }
 
@@ -53,7 +54,7 @@ void enter_note(Editor *e, int midi)
     Cell cell = read_cell(e, s->row, s->col);
     cell.pitch = midi + 1;
     change(e, pack(cell));
-    s->row = (s->row + s->step) % ROWS;
+    s->row = (s->row + s->step) % s->length;
 }
 
 void turn(Editor *e, int encoder, int delta, int shift)
@@ -65,9 +66,16 @@ void turn(Editor *e, int encoder, int delta, int shift)
         s->step = clamp(s->step + delta, 0, 16);
         return;
     }
+    if (encoder == 0 && shift) {
+        int length = clamp(s->length + delta, 1, ROWS);
+        if (s->row >= length) s->row = length - 1;
+        s->length = length;
+        return;
+    }
     anchor(e);
     if (encoder == 0) {
-        s->row = (s->row + delta * (shift ? 4 : 1)) & (ROWS - 1);
+        int row = (s->row + delta) % s->length;
+        s->row = row < 0 ? row + s->length : row;
     } else if (encoder == 1) {
         if (s->detail && !shift) s->field = clamp(s->field + delta, 0, FIELDS - 1);
         else s->col = clamp(s->col + delta, 0, COLS - 1);
@@ -113,7 +121,7 @@ void action(Editor *e, enum Action key)
     case COPY: e->clip = e->cells[s->row][s->col]; e->has_clip = 1; break;
     case PASTE: if (e->has_clip) change(e, e->clip); break;
     case UNDO:
-        if (e->has_undo) {
+        if (e->has_undo && e->undo_row < s->length) {
             s->row = e->undo_row;
             s->col = e->undo_col;
             change(e, e->previous); /* swap: repeat to redo */

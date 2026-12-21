@@ -72,7 +72,19 @@ static void test_edits(void)
     e.play = 63;
     action(&e, COPY);
     assert(!e.cursor.follow && e.cursor.row == 63);
-    turn(&e, 0, 1, 1);
+    turn(&e, 0, -57, 1);
+    assert(e.cursor.length == 7 && e.cursor.row == 6);
+    action(&e, UNDO);
+    assert(e.cursor.row == 6);
+    enter_note(&e, 60);
+    assert(e.cursor.row == 0);
+    turn(&e, 0, -8, 0);
+    assert(e.cursor.row == 6);
+    turn(&e, 0, -100, 1);
+    assert(e.cursor.length == 1 && !e.cursor.row);
+    turn(&e, 0, 100, 1);
+    assert(e.cursor.length == 64 && read_cell(&e, 63, 3).pitch == 1);
+    turn(&e, 0, 3, 0);
     action(&e, PASTE);
     assert(read_cell(&e, 3, 3).pitch == 1);
     action(&e, INSERT_OFF);
@@ -143,6 +155,9 @@ void test_display(const struct opus_sequencer *seq)
     assert(seq->turn(page.where, 1, 1));
     assert(seq->turn(page.where, 2, 7 * 4));
     tap(seq, 0x06);
+    shift = 1;
+    assert(seq->turn(page.where, 0, -57));
+    shift = 0;
     snapshot(seq, "build/grid.ppm", 320);
     /* No page info and no Tracker draw on the next frame: leave it alone. */
     begin();

@@ -60,6 +60,7 @@ static void advance(void *obj, int pos)
     (void)pos; /* wraps at 48, not an absolute position */
     /* Latch once so edits cannot change a running arpeggio. */
     if (!i->clock.phase) {
+        if (i->clock.row >= i->editor.cursor.length) i->clock.row = 0;
         i->editor.play = i->clock.row;
         for (int c = 0; c < COLS; ++c)
             i->row[c] = read_cell(&i->editor, i->clock.row, c);

@@ -6,7 +6,9 @@ If the grid is missing, report whether you see four coloured bars (the base docu
 
 ## Edit a pattern
 
-Synth and Drum each start with a separate copy of the demo. **Session only:** restarting reloads the demo. Each pattern has four columns on the current instrument and 64 sixteenth-note rows (hex 00 to 3F). Orange marks playback, blue marks the cursor, and red means keyboard entry is armed. Read the whole loop in the overview on the right. A green bar shows velocity and a plus marks an arpeggio.
+Synth and Drum each start with a separate copy of the demo. **Session only:** restarting reloads the demo. Each pattern has four columns on the current instrument and defaults to 64 sixteenth-note rows (hex 00 to 3F). Orange marks playback, blue marks the cursor, and red means keyboard entry is armed. A green bar shows velocity and a plus marks an arpeggio.
+
+Hold Shift and turn blue to set the loop length for the current instrument. Read LEN in decimal above the overview: 16 is one bar of 4/4 (rows 00 to 0F), 32 is two bars. Playback, navigation and note entry wrap at the new length. During playback the current row finishes first. Shortening hides later rows without erasing them. Extend the loop to recover them.
 
 | Control | Action | With Shift |
 | --- | --- | --- |
@@ -14,7 +16,7 @@ Synth and Drum each start with a separate copy of the demo. **Session only:** re
 | T2 | Cell detail for one column | Insert OFF to cut a held note in that column |
 | T3 | Toggle KEYS / WRITE | |
 | T4 | Open or close help | |
-| Blue | Move one row per notch, wrapping at either end | Move four rows |
+| Blue | Move one row per notch, wrapping at either end | Set loop length, 1 to 64 rows |
 | Green | Move one column or detail field per notch | Select column in detail |
 | White | Edit pitch or selected field | Octave, 8 velocity units or 6 gate ticks |
 | Orange | Set keyboard entry step, 0 to 16 rows | |

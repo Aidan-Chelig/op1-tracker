@@ -86,8 +86,10 @@ static void restart(int mode) { reset(player(mode)); }
 static volatile int last_mode;
 static void chosen(int mode, int on)
 {
+    if ((unsigned)mode > 1) return;
+    instruments[mode].editor.erasing = 0;
     if (!on) restart(mode);
-    else if ((unsigned)mode < 2) last_mode = mode;
+    else last_mode = mode;
 }
 
 static int raw_turn(int mode, int encoder, int delta)
@@ -95,10 +97,10 @@ static int raw_turn(int mode, int encoder, int delta)
     if ((unsigned)mode > 1 || (unsigned)encoder > 7) return 0;
     last_mode = mode;
     int knob = encoder & 3;
-    /* Preserve blue's row counts. For the other dials, take only the
-     * direction so one large raw event cannot skip intermediate values. */
-    if (knob != 0) delta = (delta > 0) - (delta < 0);
-    turn(&instruments[mode].editor, knob, delta, encoder >= 4 || fw_shift_held());
+    int shift = encoder >= 4 || fw_shift_held();
+    /* Only plain blue navigation uses the full raw count. */
+    if (knob != 0 || shift) delta = (delta > 0) - (delta < 0);
+    turn(&instruments[mode].editor, knob, delta, shift);
     return 1;
 }
 
@@ -137,7 +139,10 @@ static int page_key(struct opus_page *pg, int k, int pressed)
     case 0x09: a = HELP; break;
     case 0x0a: a = CUT; break;
     case 0x0b: a = PASTE; break;
-    case 0x0c: a = fw_shift_held() ? UNDO : CLEAR; break;
+    case 0x0c:
+        a = fw_shift_held() ? UNDO : CLEAR;
+        e->erasing = pressed && a == CLEAR && !e->cursor.help;
+        break;
     default: return 0;
     }
     if (pressed) action(e,a);

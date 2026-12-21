@@ -17,7 +17,7 @@ typedef struct {
     volatile Cursor cursor;
     volatile int play; /* -1 stopped */
     unsigned clip, previous;
-    Byte has_clip, has_undo, undo_row, undo_col, drum;
+    Byte has_clip, has_undo, undo_row, undo_col, drum, erasing;
 } Editor;
 
 void editor_init(Editor *e, const Pattern *seed, int drum);

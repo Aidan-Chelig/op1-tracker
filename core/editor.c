@@ -74,11 +74,24 @@ void turn(Editor *e, int encoder, int delta, int shift)
     }
     anchor(e);
     if (encoder == 0) {
+        if (e->erasing && s->length > 1) {
+            int direction = delta > 0 ? 1 : -1;
+            while (delta) {
+                change(e, 0);
+                s->row = (s->row + direction + s->length) % s->length;
+                delta -= direction;
+            }
+            return;
+        }
         int row = (s->row + delta) % s->length;
         s->row = row < 0 ? row + s->length : row;
     } else if (encoder == 1) {
         if (s->detail && !shift) s->field = clamp(s->field + delta, 0, FIELDS - 1);
-        else s->col = clamp(s->col + delta, 0, COLS - 1);
+        else {
+            int col = clamp(s->col + delta, 0, COLS - 1);
+            if (e->erasing && col != s->col) change(e, 0);
+            s->col = col;
+        }
     } else if (encoder == 2) {
         Cell c = read_cell(e, s->row, s->col);
         if (!c.pitch || c.pitch == OFF) {

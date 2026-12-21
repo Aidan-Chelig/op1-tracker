@@ -2,7 +2,7 @@ opmod 1
 id icy.tracker
 name Tracker
 author icy
-version 0.4.3
+version 0.4.4
 core 2.31
 adds sequencer tracker
 uses blue_turn modal "row / shift loop length"
@@ -15,5 +15,5 @@ uses t3 modal "write mode"
 uses t4 modal "tracker controls"
 uses lift modal "cut cell"
 uses drop modal "paste cell"
-uses split modal "erase / shift undo"
+uses split modal "erase / sweep / shift undo"
 uses keyboard modal "enter notes in write mode"

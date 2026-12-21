@@ -91,19 +91,19 @@ static void test_probe(void)
         assert(attacks == releases);
 
         /* A three-row loop, then shorten while row 01 is sounding. */
-        assert(registered->turn(m, 4, -61));
+        for (int i = 0; i < 61; ++i) assert(registered->turn(m, 4, -1024));
         for (int t = 0; t < 72; ++t) step(obj, t % 48);
         assert(attacks == releases);
         step(obj, 24);
         assert(held[60] && held[64] && held[67]);
         for (int t = 1; t <= 26; ++t) step(obj, (24+t) % 48);
-        assert(registered->turn(m, 4, -2));
+        for (int i = 0; i < 2; ++i) assert(registered->turn(m, 4, -1));
         for (int t = 27; t < 48; ++t) step(obj, t-24);
         assert(attacks == releases);
         step(obj, 24);
         assert(held[60] && held[64] && held[67]);
         halt(obj);
-        assert(registered->turn(m, 4, 63));
+        for (int i = 0; i < 63; ++i) assert(registered->turn(m, 4, 1024));
         /* One blue and one green count: edit row 01, column 2. */
         assert(registered->turn(m, 0, 1));
         assert(registered->turn(m, 1, 1));
@@ -116,13 +116,17 @@ static void test_probe(void)
         assert(held[root] && held[root + 1]);
         halt(obj);
         struct opus_page page = {.where = m};
+        /* Sweep both row 01 notes, stop on the middle note of the opening chord. */
         assert(registered->page_key(&page, 0x0c, 1));
-        assert(registered->page_key(&page, 0x0c, 0));
         assert(registered->turn(m, 1, 1));
-        assert(registered->page_key(&page, 0x0c, 1));
+        assert(registered->turn(m, 0, -1));
         assert(registered->page_key(&page, 0x0c, 0));
         assert(registered->turn(m, 1, -1));
-        assert(registered->turn(m, 0, -1));
+        step(obj, 0);
+        assert(held[60] && held[64] && held[67]);
+        for (int t = 1; t <= 24; ++t) step(obj, t);
+        assert(attacks == releases);
+        halt(obj);
         /* Simulate one four-bar loop and the first tick after wrap. */
         int before = attacks;
         for (int t = 0; t <= 16 * 96; ++t) {

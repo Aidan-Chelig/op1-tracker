@@ -146,9 +146,28 @@ static void clockwise(const struct opus_sequencer *seq, int knob, int count)
 {
     for (int i = 0; i < count; ++i) assert(seq->turn(page.where, knob, 1));
 }
+
+static void test_sweep(void)
+{
+    Editor e = {0};
+    editor_init(&e, &(Pattern){0}, 0);
+    e.cursor.length = 3;
+    e.erasing = 1;
+    e.cells[0][0] = e.cells[1][0] = e.cells[2][0] = 61;
+    turn(&e, 0, -2, 0);
+    assert(!e.cells[0][0] && !e.cells[2][0] && e.cells[1][0]);
+    turn(&e, 1, -1, 0); /* Blocked at column 1. */
+    action(&e, DETAIL);
+    turn(&e, 1, 1, 0); /* Change field, not cell. */
+    turn(&e, 0, 1, 1); /* Resize, not navigation. */
+    assert(e.cells[1][0]);
+    turn(&e, 1, 1, 1);
+    assert(!e.cells[1][0] && e.cursor.col == 1);
+}
 void test_display(const struct opus_sequencer *seq)
 {
     test_edits();
+    test_sweep();
     seq->screen_init(NULL);
     assert(begin && finish);
     page.kind = OPUS_PAGE_SEQ;
@@ -184,7 +203,7 @@ void test_display(const struct opus_sequencer *seq)
     clockwise(seq, 2, 7);
     tap(seq, 0x06);
     shift = 1;
-    assert(seq->turn(page.where, 0, -57));
+    for (int i = 0; i < 57; ++i) assert(seq->turn(page.where, 0, -1024));
     shift = 0;
     snapshot(seq, "build/grid.ppm", 320);
     /* No page info and no Tracker draw on the next frame: leave it alone. */

@@ -93,7 +93,7 @@ static void guide(Panel p)
         {"WHITE  EDIT", "SHIFT COARSE"},
         {"ORANGE  STEP", "ZERO HOLDS ROW FOR CHORDS"},
         {"LIFT / DROP", "CUT / PASTE CELL"},
-        {"SPLIT  ERASE", "SHIFT SPLIT UNDO / REDO"},
+        {"SPLIT  ERASE", "HOLD + MOVE / SHIFT UNDO"},
         {"SHIFT T2", "INSERT NOTE OFF"}
     };
     for (int i = 0; i < 9; ++i) {

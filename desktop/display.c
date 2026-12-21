@@ -42,7 +42,7 @@ static void snapshot(const struct opus_sequencer *seq, const char *name, int siz
         ++lit;
     }
     assert(lit > 1000);
-    if (!getenv("TRACKER_RENDER")) return;
+    if (!name || !getenv("TRACKER_RENDER")) return;
     FILE *out = fopen(name, "wb");
     assert(out);
     fprintf(out, "P6\n%d %d\n255\n", width, width / 2);
@@ -123,6 +123,29 @@ static void tap(const struct opus_sequencer *seq, int key)
     assert(seq->page_key(&page, key, 0));
 }
 
+static void test_dials(const struct opus_sequencer *seq)
+{
+    unsigned short initial[sizeof frame / sizeof *frame];
+    snapshot(seq, NULL, 320);
+    memcpy(initial, frame, sizeof frame);
+    for (int knob = 1; knob <= 3; ++knob) {
+        assert(seq->turn(page.where, knob, 1024));
+        snapshot(seq, NULL, 320);
+        assert(memcmp(initial, frame, sizeof frame) != 0);
+        assert(seq->turn(page.where, knob, -1));
+        snapshot(seq, NULL, 320);
+        assert(memcmp(initial, frame, sizeof frame) == 0);
+        assert(seq->turn(page.where, knob, 1));
+        assert(seq->turn(page.where, knob, -1024));
+        snapshot(seq, NULL, 320);
+        assert(memcmp(initial, frame, sizeof frame) == 0);
+    }
+}
+
+static void clockwise(const struct opus_sequencer *seq, int knob, int count)
+{
+    for (int i = 0; i < count; ++i) assert(seq->turn(page.where, knob, 1));
+}
 void test_display(const struct opus_sequencer *seq)
 {
     test_edits();
@@ -132,6 +155,7 @@ void test_display(const struct opus_sequencer *seq)
     page.module = seq;
     /* test_probe erased row 10 (hex) in both instruments. */
     assert(seq->turn(page.where, 0, -16));
+    test_dials(seq);
     assert(!seq->page_key(&page, 0x0d, 1));
     tap(seq, 0x08);
     assert(!seq->page_key(&page, 0x0d, 0));
@@ -146,7 +170,7 @@ void test_display(const struct opus_sequencer *seq)
     for (int n = 0; n < 4; ++n) {
         tap(seq, 0x0d);
         assert(seq->turn(page.where, 0, -1));
-        assert(seq->turn(page.where, 2, n * 8));
+        clockwise(seq, 2, n * 2);
         assert(seq->turn(page.where, 0, 1));
     }
     shift = 1;
@@ -154,10 +178,10 @@ void test_display(const struct opus_sequencer *seq)
     shift = 0;
     assert(seq->turn(page.where, 0, -2));
     tap(seq, 0x07);
-    assert(seq->turn(page.where, 1, 3));
-    assert(seq->turn(page.where, 2, 4 * 4));
+    clockwise(seq, 1, 3);
+    clockwise(seq, 2, 4);
     assert(seq->turn(page.where, 1, 1));
-    assert(seq->turn(page.where, 2, 7 * 4));
+    clockwise(seq, 2, 7);
     tap(seq, 0x06);
     shift = 1;
     assert(seq->turn(page.where, 0, -57));

@@ -107,10 +107,10 @@ static void test_probe(void)
         /* One blue and one green count: edit row 01, column 2. */
         assert(registered->turn(m, 0, 1));
         assert(registered->turn(m, 1, 1));
-        for (int i = 0; i < 4; ++i) assert(registered->turn(m, 2, 1));
+        assert(registered->turn(m, 2, 1));
         assert(registered->turn(m, 1, -1));
         assert(registered->turn(m, 2, 4));
-        assert(registered->turn(m, 2, 4));
+        assert(registered->turn(m, 2, 1024)); /* One semitone, even for a large event. */
         for (int t = 0; t <= 24; ++t) step(obj, t);
         int root = m ? 53 : 60;
         assert(held[root] && held[root + 1]);

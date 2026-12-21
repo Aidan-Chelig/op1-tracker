@@ -90,20 +90,14 @@ static void chosen(int mode, int on)
     else if ((unsigned)mode < 2) last_mode = mode;
 }
 
-/* page_turn rounds four raw counts into one step. Use the sequencer's
- * raw callback for immediate navigation, keeping fine control for edits. */
 static int raw_turn(int mode, int encoder, int delta)
 {
-    static int remainder[2][2];
     if ((unsigned)mode > 1 || (unsigned)encoder > 7) return 0;
     last_mode = mode;
     int knob = encoder & 3;
-    if (knob >= 2) {
-        int *pending = &remainder[mode][knob - 2];
-        int count = *pending + (delta < -1024 ? -1024 : delta > 1024 ? 1024 : delta);
-        delta = count / 4;
-        *pending = count % 4;
-    }
+    /* Preserve blue's row counts. For the other dials, take only the
+     * direction so one large raw event cannot skip intermediate values. */
+    if (knob != 0) delta = (delta > 0) - (delta < 0);
     turn(&instruments[mode].editor, knob, delta, encoder >= 4 || fw_shift_held());
     return 1;
 }

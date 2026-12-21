@@ -122,7 +122,10 @@ static void overview(Panel p, const Editor *e, Cursor s, int play)
         if (r == play) box(p, 309, y, 6, 2, ORANGE);
     }
     text(p, 259, 103, s.follow ? ORANGE : MID, s.follow ? "FOLLOW" : "EDIT");
-    text(p, 259, 114, DIM, "T4 HELP");
+    if (s.step != 1) {
+        text(p,259,114,ORANGE,"STEP");
+        num(p,294,114,ORANGE,s.step,2,10);
+    }
 }
 
 static void grid(Panel p, const Editor *e, Cursor s, int play)
@@ -211,10 +214,10 @@ void draw_editor(const Editor *e, Ink *frame, int width, unsigned bpm)
         text(p,139,124,MID,"GATE"); num(p,169,124,WHITE,c.gate ? c.gate : 24,3,10);
         text(p,209,124,MID,"ARP"); num(p,233,124,ORANGE,c.arp,2,16);
     }
-    text(p,259,124,e->has_clip ? GREEN : DIM,e->has_clip ? "DROP" : "T3 WRITE");
+    if (e->has_clip) text(p,259,124,GREEN,"DROP");
     box(p,4,133,312,1,RULE);
-    text(p,7,137,BLUE,"ROW");
-    text(p,79,137,GREEN,s.detail ? "FIELD" : "COLUMN");
-    text(p,156,137,WHITE,s.detail ? "VALUE" : "NOTE");
-    text(p,251,137,ORANGE,"STEP"); num(p,287,137,ORANGE,s.step,2,10);
+    text(p,28,137,s.detail ? MID : WHITE,"GRID");
+    text(p,108,137,s.detail ? WHITE : MID,"CELL");
+    text(p,185,137,s.write ? WHITE : MID,"WRITE");
+    text(p,268,137,MID,"HELP");
 }

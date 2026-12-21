@@ -170,6 +170,7 @@ void test_display(const struct opus_sequencer *seq)
     for (unsigned i = 0; i < sizeof frame / sizeof *frame; ++i) assert(!frame[i]);
     page_known = 1;
     tap(seq, 0x07);
+    assert(seq->turn(page.where, 3, -4)); /* Show step zero for chord entry. */
     snapshot(seq, "build/cell.ppm", 376);
     tap(seq, 0x09);
     snapshot(seq, "build/help.ppm", 400);

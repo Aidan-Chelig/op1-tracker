@@ -19,7 +19,7 @@ Hold Shift and turn blue to set the loop length for the current instrument. Read
 | Blue | Move one row per notch, wrapping at either end | Set loop length, 1 to 64 rows |
 | Green | Move one column or detail field per notch | Select column in detail |
 | White | Edit pitch or selected field | Octave, 8 velocity units or 6 gate ticks |
-| Orange | Set keyboard entry step, 0 to 16 rows | |
+| Orange | Set keyboard entry step, 0 to 16 rows. STEP appears below the overview unless set to the default of 1. | |
 | Lift / Drop | Cut / paste one cell. Press Drop again to paste another copy. | |
 | Split | Clear cell | Undo last change, repeat to redo |
 

@@ -6,13 +6,13 @@ If the grid is missing, report whether you see four coloured bars (the base docu
 
 ## Play from Tape
 
-On the Tracker page, tap **T4** to open help. Turn **Orange** to select FREE, GATE or HOLD in the top right. Tap **T4** again to return, then switch to Tape. Use the musical keys to control the pattern independently of tape recording. Choose a mode separately for Synth and Drum.
+On the Tracker page, tap **T4** to open help. Turn **Orange** to select ALWAYS, ON HOLD or TOGGLE in the top right. Tap **T4** again to return, then switch to Tape. Use the musical keys to control the pattern independently of tape recording. Choose a mode separately for Synth and Drum.
 
-- **FREE** (default): loop continuously and play the keyboard normally.
-- **GATE**: hold a key to loop from row 00. Overlap keys to change pitch without restarting. Release the newest key to return to the previous one, or release all keys to stop.
-- **HOLD**: tap a key to start from row 00. Tap another key to change pitch in time, or tap the current key again to stop.
+- **ALWAYS** (default): loop continuously and play the keyboard normally.
+- **ON HOLD**: hold a key to loop from row 00. Overlap keys to change pitch without restarting. Release the newest key to return to the previous one, or release all keys to stop.
+- **TOGGLE**: tap a key to start from row 00. Tap another key to change pitch in time, or tap the current key again to stop.
 
-In GATE and HOLD, use the lower physical C for the written synth pitches, D for +2 semitones and the upper C for +12. The trigger interval follows physical keys, independent of the octave buttons. New notes and arpeggio steps use the interval. Drum pads keep their assignments. Changing modes exits WRITE and resets playback.
+In ON HOLD and TOGGLE, use the lower physical C for the written synth pitches, D for +2 semitones and the upper C for +12. The trigger interval follows physical keys, independent of the octave buttons. New notes and arpeggio steps use the interval. Drum pads keep their assignments. Changing modes exits WRITE and resets playback.
 
 ## Edit a pattern
 
@@ -25,7 +25,7 @@ Hold Shift and turn blue to set the loop length for the current instrument. Read
 | T1 | Four-column grid | Toggle playhead follow |
 | T2 | Cell detail for one column | Insert OFF to cut a held note in that column |
 | T3 | Toggle keyboard entry (WRITE) on this page | Cycle modes if the firmware passes Shift + T3 through |
-| T4 | Open or close help. Turn Orange here to choose FREE / GATE / HOLD | |
+| T4 | Open or close help. Turn Orange here to choose ALWAYS / ON HOLD / TOGGLE | |
 | Blue | Move one row per notch, wrapping at either end | Set loop length, 1 to 64 rows |
 | Green | Move one column or detail field per notch | Select column in detail |
 | White | Edit pitch or selected field | Octave, 8 velocity units or 6 gate ticks |

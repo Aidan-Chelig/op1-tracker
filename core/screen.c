@@ -94,7 +94,7 @@ static void guide(Panel p)
         {"ORANGE  STEP", "ZERO HOLDS ROW FOR CHORDS"},
         {"LIFT / DROP", "CUT / PASTE CELL"},
         {"SPLIT  ERASE", "HOLD + MOVE / SHIFT UNDO"},
-        {"ORANGE IN HELP", "FREE / GATE / HOLD"}
+        {"ORANGE IN HELP", "ALWAYS / ON HOLD / TOGGLE"}
     };
     for (int i = 0; i < 9; ++i) {
         int y = 23 + 12*i;
@@ -202,8 +202,9 @@ void draw_editor(const Editor *e, Ink *frame, int width, unsigned bpm)
     text(p,222,6,GREEN,s.help ? "HELP" : s.detail ? "CELL" : "GRID");
     int writing = s.write && !s.help;
     box(p,263,4,53,11,writing ? RED : s.help ? ORANGE : RULE);
-    static const char *const modes[] = {"FREE", "GATE", "HOLD"};
-    text(p,275,6,writing || s.help ? BLACK : WHITE,writing ? "WRITE" : modes[e->trigger]);
+    static const char *const modes[] = {"ALWAYS", "ON HOLD", "TOGGLE"};
+    int x = writing ? 273 : e->trigger == KEY_GATE ? 266 : 269;
+    text(p,x,6,writing || s.help ? BLACK : WHITE,writing ? "WRITE" : modes[e->trigger]);
     box(p,4,17,312,1,RULE);
     if (s.help) { guide(p); return; }
     grid(p,e,s,play);

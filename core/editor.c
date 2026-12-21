@@ -118,7 +118,14 @@ void action(Editor *e, enum Action key)
     case WRITE: s->write = !s->write; break;
     case CLEAR: change(e, 0); break;
     case INSERT_OFF: change(e, OFF); break;
-    case COPY: e->clip = e->cells[s->row][s->col]; e->has_clip = 1; break;
+    case CUT: {
+        unsigned cell = e->cells[s->row][s->col];
+        if (!cell) break;
+        e->clip = cell;
+        e->has_clip = 1;
+        change(e, 0);
+        break;
+    }
     case PASTE: if (e->has_clip) change(e, e->clip); break;
     case UNDO:
         if (e->has_undo && e->undo_row < s->length) {

@@ -3,7 +3,7 @@
 #include "tracker.h"
 
 enum Field { NOTE, VELOCITY, GATE, ARP_X, ARP_Y, FIELDS };
-enum Action { GRID, DETAIL, WRITE, HELP, COPY, PASTE, CLEAR, UNDO, FOLLOW, INSERT_OFF };
+enum Action { GRID, DETAIL, WRITE, HELP, CUT, PASTE, CLEAR, UNDO, FOLLOW, INSERT_OFF };
 
 typedef struct {
     Byte row, col, field, step, detail, write, follow, help;

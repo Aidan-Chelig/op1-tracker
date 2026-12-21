@@ -20,7 +20,7 @@ Hold Shift and turn blue to set the loop length for the current instrument. Read
 | Green | Move one column or detail field per notch | Select column in detail |
 | White | Edit pitch or selected field | Octave, 8 velocity units or 6 gate ticks |
 | Orange | Set keyboard entry step, 0 to 16 rows | |
-| Lift / Drop | Copy / paste one cell | |
+| Lift / Drop | Cut / paste one cell. Press Drop again to paste another copy. | |
 | Split | Clear cell | Undo last change, repeat to redo |
 
 Try row 04 in a free column. Press T3, play four notes, then press T3 again. Listen on the next pass. For chords set step to 0 and turn green between notes. In KEYS, play normally. White edits in either mode and creates C4 (drum P01) in an empty cell. Moving or editing anchors the cursor and exits follow. Use the usual tape transport and octave keys.

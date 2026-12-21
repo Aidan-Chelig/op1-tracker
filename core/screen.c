@@ -92,7 +92,7 @@ static void guide(Panel p)
         {"GREEN  COL", "CELL FIELD / SHIFT COLUMN"},
         {"WHITE  EDIT", "SHIFT COARSE"},
         {"ORANGE  STEP", "ZERO HOLDS ROW FOR CHORDS"},
-        {"LIFT / DROP", "COPY / PASTE CELL"},
+        {"LIFT / DROP", "CUT / PASTE CELL"},
         {"SPLIT  ERASE", "SHIFT SPLIT UNDO / REDO"},
         {"SHIFT T2", "INSERT NOTE OFF"}
     };
@@ -211,7 +211,7 @@ void draw_editor(const Editor *e, Ink *frame, int width, unsigned bpm)
         text(p,139,124,MID,"GATE"); num(p,169,124,WHITE,c.gate ? c.gate : 24,3,10);
         text(p,209,124,MID,"ARP"); num(p,233,124,ORANGE,c.arp,2,16);
     }
-    text(p,259,124,e->has_clip ? GREEN : DIM,e->has_clip ? "COPIED" : "T3 WRITE");
+    text(p,259,124,e->has_clip ? GREEN : DIM,e->has_clip ? "DROP" : "T3 WRITE");
     box(p,4,133,312,1,RULE);
     text(p,7,137,BLUE,"ROW");
     text(p,79,137,GREEN,s.detail ? "FIELD" : "COLUMN");

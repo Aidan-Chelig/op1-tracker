@@ -70,7 +70,11 @@ static void test_edits(void)
     assert(!e.cursor.row && read_cell(&e, 63, 3).pitch == 1);
     action(&e, FOLLOW);
     e.play = 63;
-    action(&e, COPY);
+    action(&e, CUT);
+    assert(!read_cell(&e, 63, 3).pitch);
+    action(&e, CUT); /* Empty cell: keep the clipboard and undo target. */
+    action(&e, UNDO);
+    assert(read_cell(&e, 63, 3).pitch == 1);
     assert(!e.cursor.follow && e.cursor.row == 63);
     turn(&e, 0, -57, 1);
     assert(e.cursor.length == 7 && e.cursor.row == 6);

@@ -141,7 +141,7 @@ static int page_key(struct opus_page *pg, int k, int pressed)
     case 0x07: a = fw_shift_held() ? INSERT_OFF : DETAIL; break;
     case 0x08: a = WRITE; break;
     case 0x09: a = HELP; break;
-    case 0x0a: a = COPY; break;
+    case 0x0a: a = CUT; break;
     case 0x0b: a = PASTE; break;
     case 0x0c: a = fw_shift_held() ? UNDO : CLEAR; break;
     default: return 0;
